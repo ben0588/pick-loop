@@ -1,0 +1,186 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  DEFAULT_OPTION_NAME,
+  DEFAULT_WHEEL_NAME,
+  MAX_OPTIONS,
+  MAX_WHEELS,
+  initialData,
+  makeWheel,
+} from "../lib/data.ts";
+import {
+  addOptionsToActiveWheel,
+  addTagToActiveWheel,
+  addWheelToData,
+  applyImportToData,
+  computeSpinPlan,
+  deleteActiveWheel,
+  deleteOption,
+  duplicateActiveWheel,
+  getActiveWheel,
+  getAllTags,
+  parseImportContent,
+  removeTagFromActiveWheel,
+  renameActiveWheel,
+  renameOption,
+  serializeAllBackup,
+  serializeOptionsTxt,
+  serializeWheelBackup,
+  setAllOptionsEnabled,
+  setSpinDuration,
+  toggleOptionEnabled,
+} from "../lib/wheel-domain.ts";
+
+test("新增、複製與刪除轉盤會維持 activeId 與上限不變量", () => {
+  const base = initialData();
+  const created = addWheelToData(base, makeWheel("午餐吃什麼", ["拉麵", "便當"]));
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+
+  assert.equal(created.data.wheels.length, 2);
+  assert.equal(created.data.activeId, created.wheel.id);
+
+  const dup = duplicateActiveWheel(created.data);
+  assert.equal(dup.ok, true);
+  if (!dup.ok) return;
+  assert.equal(dup.wheel.name, "午餐吃什麼（副本）");
+  assert.notEqual(dup.wheel.id, created.wheel.id);
+  assert.notEqual(dup.wheel.options[0].id, created.wheel.options[0].id);
+
+  const afterDelete = deleteActiveWheel(dup.data);
+  assert.equal(afterDelete.wheels.length, 2);
+  assert.equal(afterDelete.activeId, afterDelete.wheels[0].id);
+
+  const full = {
+    ...base,
+    wheels: Array.from({ length: MAX_WHEELS }, (_, i) => makeWheel(`盤 ${i}`)),
+  };
+  const rejected = addWheelToData(full);
+  assert.equal(rejected.ok, false);
+});
+
+test("轉盤名稱與標籤操作會去除空白並自動去重", () => {
+  let data = initialData();
+  data = renameActiveWheel(data, "   ", true);
+  assert.equal(getActiveWheel(data)?.name, DEFAULT_WHEEL_NAME);
+
+  data = addTagToActiveWheel(data, " 朋友聚會 ");
+  data = addTagToActiveWheel(data, "朋友聚會");
+  data = addTagToActiveWheel(data, "   ");
+  assert.deepEqual(getAllTags(data), ["週末", "朋友聚會"]);
+
+  data = removeTagFromActiveWheel(data, "週末");
+  assert.deepEqual(getActiveWheel(data)?.tags, ["朋友聚會"]);
+});
+
+test("選項新增、去重、批次啟用/停用、更名與刪除正確運作", () => {
+  let data = initialData();
+  const res = addOptionsToActiveWheel(data, ["散步走走", "騎單車", "騎單車", "  "], true);
+  assert.equal(res.ok, true);
+  if (!res.ok) return;
+
+  assert.equal(res.addedCount, 1);
+  assert.equal(res.skippedCount, 2);
+  data = res.data;
+
+  const firstId = getActiveWheel(data)!.options[0].id;
+  data = toggleOptionEnabled(data, firstId, false);
+  assert.equal(getActiveWheel(data)!.options[0].enabled, false);
+
+  data = setAllOptionsEnabled(data, false);
+  assert.equal(
+    getActiveWheel(data)!.options.every((o) => !o.enabled),
+    true
+  );
+
+  data = setAllOptionsEnabled(data, true);
+  assert.equal(
+    getActiveWheel(data)!.options.every((o) => o.enabled),
+    true
+  );
+
+  data = renameOption(data, firstId, "  ", true);
+  assert.equal(getActiveWheel(data)!.options[0].name, DEFAULT_OPTION_NAME);
+
+  const beforeCount = getActiveWheel(data)!.options.length;
+  data = deleteOption(data, firstId);
+  assert.equal(getActiveWheel(data)!.options.length, beforeCount - 1);
+});
+
+test("選項總數超過上限會拒絕新增", () => {
+  const wheel = makeWheel(
+    "大轉盤",
+    Array.from({ length: MAX_OPTIONS }, (_, i) => `項目 ${i}`)
+  );
+  const data = { version: 1 as const, wheels: [wheel], activeId: wheel.id, settings: { duration: 4 } };
+  const res = addOptionsToActiveWheel(data, ["多出來的一項"], false);
+  assert.equal(res.ok, false);
+});
+
+test("解析與匯入 TXT 與 JSON 備份（新建與合併模式）", () => {
+  const base = initialData();
+  const backupJson = serializeAllBackup(setSpinDuration(base, 6));
+
+  // UTF-8 BOM + JSON import
+  const parsedJson = parseImportContent("backup.json", `\uFEFF${backupJson}`, {
+    separated: false,
+    dedupe: true,
+  });
+  assert.equal(parsedJson.duration, 6);
+  assert.equal(parsedJson.wheels.length, 1);
+
+  const importedNew = applyImportToData(base, parsedJson, "new", { dedupe: true });
+  assert.equal(importedNew.ok, true);
+  if (!importedNew.ok) return;
+  assert.equal(importedNew.data.wheels.length, 2);
+  assert.equal(importedNew.data.settings.duration, 6);
+  assert.notEqual(importedNew.data.wheels[1].id, base.wheels[0].id);
+
+  // TXT import + append with dedupe
+  const parsedTxt = parseImportContent("午茶.txt", "珍奶,紅茶，散步走走", {
+    separated: true,
+    dedupe: true,
+  });
+  assert.equal(parsedTxt.wheels[0].name, "午茶");
+  assert.equal(parsedTxt.totalOptions, 3);
+
+  const appended = applyImportToData(base, parsedTxt, "append", { dedupe: true });
+  assert.equal(appended.ok, true);
+  if (!appended.ok) return;
+  assert.equal(getActiveWheel(appended.data)?.options.length, base.wheels[0].options.length + 2);
+
+  assert.throws(() => parseImportContent("invalid.csv", "a,b", { separated: true, dedupe: true }));
+});
+
+test("匯出單一轉盤 JSON 與選項 TXT 格式正確", () => {
+  const data = initialData();
+  const wheel = getActiveWheel(data)!;
+  const singleJson = JSON.parse(serializeWheelBackup(data, wheel));
+  assert.equal(singleJson.wheels.length, 1);
+  assert.equal(singleJson.activeId, wheel.id);
+
+  const txt = serializeOptionsTxt(wheel);
+  assert.equal(txt.split("\n").length, wheel.options.length);
+  assert.equal(txt.split("\n")[0], "散步走走");
+});
+
+test("轉盤旋轉幾何計算對齊目標扇區中心點且單調遞增", () => {
+  // 4 slices: slice 0 spans [0°, 90°], center at 45° -> pointer at top (0°) requires disc rotation 315°
+  const plan0 = computeSpinPlan(4, 0, 0, 6);
+  assert.equal(plan0.sliceCount, 4);
+  assert.equal(plan0.sectorIndex, 0);
+  assert.equal(plan0.targetAngle, 315);
+  assert.equal(plan0.endAngle, 360 * 6 + 315);
+  assert.equal(plan0.settledAngle, 315);
+
+  // Subsequent spin from 315° to slice 2 (center 225° -> target 135°)
+  const plan2 = computeSpinPlan(4, plan0.settledAngle, 2, 6);
+  assert.equal(plan2.targetAngle, 135);
+  assert.ok(plan2.endAngle > plan0.settledAngle + 360 * 6);
+  assert.equal(plan2.settledAngle, 135);
+
+  // Large dataset (>60 options) maps cleanly into 60 sectors
+  const planLarge = computeSpinPlan(120, 0, 119, 6);
+  assert.equal(planLarge.sliceCount, 60);
+  assert.equal(planLarge.sectorIndex, 59);
+});
