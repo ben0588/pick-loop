@@ -1,0 +1,296 @@
+/* Scoped to .pl-demo per Stageshow craft.md recipes */
+.pl-demo {
+  & .ss-stage {
+    --gutter: 28px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--ss-well);
+  }
+
+  /* Pinned, bottom bleed: inset 28px top & left, bleeds past bottom edge */
+  .pl-demo__window {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 664px;
+    height: 356px;
+    box-shadow: var(--ss-shadow-hero);
+  }
+
+  .pl-demo__body {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr) 216px;
+    height: calc(100% - 38px);
+    background: var(--ss-surface);
+  }
+
+  /* Sidebar */
+  .pl-demo__sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 12px;
+    background: var(--ss-canvas);
+    border-right: 1px solid var(--ss-line);
+  }
+
+  .pl-demo__side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .pl-demo__side-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--ss-text);
+  }
+
+  .pl-demo__side-item[data-active="true"] {
+    background: var(--ss-accent-soft);
+    color: var(--ss-text-strong);
+    font-weight: 600;
+  }
+
+  .pl-demo__side-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ss-accent);
+    flex-shrink: 0;
+  }
+
+  .pl-demo__side-title {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--ss-text-strong);
+  }
+
+  .pl-demo__side-tags {
+    margin-top: auto;
+    padding-bottom: 52px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Middle Editor Column */
+  .pl-demo__editor {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    gap: 12px;
+    border-right: 1px solid var(--ss-line);
+    min-width: 0;
+  }
+
+  .pl-demo__compose {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pl-demo__field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pl-demo__list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pl-demo__row-text {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--ss-text-strong);
+  }
+
+  .pl-demo__row-text--new {
+    font-weight: 600;
+  }
+
+  /* Right Turntable Column */
+  .pl-demo__turntable {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 16px 14px;
+    gap: 14px;
+    background: var(--ss-canvas);
+  }
+
+  .pl-demo__wheel-shell {
+    position: relative;
+    width: 152px;
+    height: 152px;
+    padding: 5px;
+    border-radius: 50%;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--ss-line), 0 8px 20px rgba(45, 16, 68, 0.1);
+  }
+
+  .pl-demo__pointer {
+    position: absolute;
+    top: -4px;
+    left: calc(50% - 7px);
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 18px solid var(--ss-accent);
+    z-index: 3;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+  }
+
+  .pl-demo__disc {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    will-change: transform;
+    transition: transform 1.55s cubic-bezier(0.12, 0.75, 0.12, 1);
+  }
+
+  .pl-demo__svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pl-demo__slice-text {
+    font-size: 9.5px;
+    font-weight: 600;
+    fill: #2d1a38;
+  }
+
+  .pl-demo__hub {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--ss-surface);
+    box-shadow: 0 0 0 1px var(--ss-line), 0 2px 6px rgba(0, 0, 0, 0.12);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ss-accent);
+  }
+
+  .pl-demo__spin-btn {
+    min-width: 124px;
+  }
+
+  .pl-demo__btn-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Satellite Result Card straddling the lower-left sidebar/window edge */
+  .pl-demo__satellite {
+    position: absolute;
+    left: 14px;
+    bottom: 18px;
+    z-index: 30;
+    width: 212px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--ss-raised);
+    box-shadow: var(--ss-shadow-satellite);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+    pointer-events: none;
+    transition:
+      opacity 0.28s cubic-bezier(0.25, 0.8, 0.25, 1),
+      transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  .pl-demo__satellite[data-show="true"] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .pl-demo__sat-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .pl-demo__sat-badge {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pl-demo__sat-eyebrow {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ss-text);
+  }
+
+  .pl-demo__sat-result {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--ss-text-strong);
+    margin-bottom: 8px;
+  }
+
+  .pl-demo__sat-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Compact layout (358 × 368): tighter crop, drops left sidebar, stacks satellite cleanly */
+  & .ss-stage[data-layout="compact"] {
+    --gutter: 16px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__window {
+    width: 326px;
+    height: 380px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__body {
+    grid-template-columns: minmax(0, 1fr) 138px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__editor {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__turntable {
+    padding: 12px 10px;
+    gap: 12px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__wheel-shell {
+    width: 112px;
+    height: 112px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__spin-btn {
+    min-width: 108px;
+  }
+
+  & .ss-stage[data-layout="compact"] .pl-demo__satellite {
+    left: 16px;
+    bottom: 14px;
+    width: 196px;
+  }
+}
+
