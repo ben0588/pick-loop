@@ -1,15 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../components/BrandLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import {
-  PaletteTabBar,
-  SettingsDockPanel,
   SettingsDrawer,
-  SettingsFloatingBar,
   type SettingsSharedProps,
-  SettingsStyleBar,
 } from "../components/SettingsExperience";
 import { ShowcaseDrawer } from "../components/ShowcaseDrawer";
 import { TurntableStage } from "../components/TurntableStage";
@@ -22,7 +19,6 @@ import {
   DEFAULT_COLOR_SCHEME,
   DEFAULT_EFFECT_STYLE,
   DEFAULT_PALETTE,
-  DEFAULT_SETTINGS_LAYOUT,
   EFFECT_STYLE_STORAGE_KEY,
   PALETTE_PRESETS,
   PALETTE_STORAGE_KEY,
@@ -70,6 +66,48 @@ import {
   toggleOptionEnabled,
 } from "../lib/wheel-domain";
 
+// Compile-time constant: Turbopack folds process.env.NEXT_PUBLIC_* directly
+// so DevWorkbench is 100% tree-shaken out of production builds when unset.
+const IS_DEV_TOOLS_ENABLED = process.env.NEXT_PUBLIC_DEV_TOOLS === "1";
+
+const DevPaletteTabBar =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteTabBar), {
+        ssr: false,
+      })
+    : null;
+
+const DevStyleSwitcherBar =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(
+        () => import("../components/dev/DevWorkbench").then((m) => m.DevStyleSwitcherBar),
+        { ssr: false }
+      )
+    : null;
+
+const DevPaletteSection =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteSection), {
+        ssr: false,
+      })
+    : null;
+
+const DevSettingsDockPanel =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(
+        () => import("../components/dev/DevWorkbench").then((m) => m.DevSettingsDockPanel),
+        { ssr: false }
+      )
+    : null;
+
+const DevSettingsFloatingBar =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(
+        () => import("../components/dev/DevWorkbench").then((m) => m.DevSettingsFloatingBar),
+        { ssr: false }
+      )
+    : null;
+
 type PendingConfirm =
   | { kind: "delete-wheel"; wheelName: string }
   | { kind: "unblock-storage" }
@@ -112,12 +150,14 @@ export default function Home() {
   const undoIdRef = useRef(0);
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
 
-  // Dev-mode UI preferences (default light, default washi, default floating dock + palette/layout switchers)
+  // UI preferences (default light, default washi, no OS theme detection)
   const [colorScheme, setColorScheme] = useState<ColorSchemePreference>(DEFAULT_COLOR_SCHEME);
   const [palette, setPalette] = useState<PaletteId>(DEFAULT_PALETTE);
   const [effectStyle, setEffectStyle] = useState<EffectStyleId>(DEFAULT_EFFECT_STYLE);
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [settingsLayout, setSettingsLayout] = useState<SettingsLayoutId>(DEFAULT_SETTINGS_LAYOUT);
+  const [settingsLayout, setSettingsLayout] = useState<SettingsLayoutId>(
+    IS_DEV_TOOLS_ENABLED ? "floating" : "drawer"
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fxPreviewNonce, setFxPreviewNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -147,17 +187,19 @@ export default function Home() {
     if (typeof window === "undefined") return;
 
     const initialScheme = readColorSchemePreference();
-    const initialPalette = readPalettePreference();
     const initialEffectStyle = readEffectStylePreference();
     const initialSoundEnabled = readSoundEnabledPreference();
-    const initialSettingsLayout = readSettingsLayoutPreference();
+    const initialPalette = IS_DEV_TOOLS_ENABLED ? readPalettePreference() : DEFAULT_PALETTE;
+    const initialLayout: SettingsLayoutId = IS_DEV_TOOLS_ENABLED
+      ? readSettingsLayoutPreference()
+      : "drawer";
     const desktopMql = window.matchMedia("(min-width: 1024px)");
 
     setColorScheme(initialScheme);
     setPalette(initialPalette);
     setEffectStyle(initialEffectStyle);
     setSoundEnabled(initialSoundEnabled);
-    setSettingsLayout(initialSettingsLayout);
+    setSettingsLayout(initialLayout);
     setIsDesktopViewport(desktopMql.matches);
     setSidebarCollapsed(desktopMql.matches ? readSidebarCollapsed() : true);
     applyColorSchemeToDocument(initialScheme);
@@ -174,7 +216,7 @@ export default function Home() {
         setColorScheme(nextScheme);
         applyColorSchemeToDocument(nextScheme);
       }
-      if (event.key === PALETTE_STORAGE_KEY || event.key === null) {
+      if (IS_DEV_TOOLS_ENABLED && (event.key === PALETTE_STORAGE_KEY || event.key === null)) {
         const nextPalette = readPalettePreference();
         setPalette(nextPalette);
         applyPaletteToDocument(nextPalette);
@@ -185,7 +227,10 @@ export default function Home() {
       if (event.key === SOUND_ENABLED_STORAGE_KEY || event.key === null) {
         setSoundEnabled(readSoundEnabledPreference());
       }
-      if (event.key === SETTINGS_LAYOUT_STORAGE_KEY || event.key === null) {
+      if (
+        IS_DEV_TOOLS_ENABLED &&
+        (event.key === SETTINGS_LAYOUT_STORAGE_KEY || event.key === null)
+      ) {
         setSettingsLayout(readSettingsLayoutPreference());
       }
       if (event.key === SIDEBAR_COLLAPSED_STORAGE_KEY || event.key === null) {
@@ -226,6 +271,7 @@ export default function Home() {
   };
 
   const handlePaletteChange = (next: PaletteId) => {
+    if (!IS_DEV_TOOLS_ENABLED) return;
     setPalette(next);
     writePalettePreference(next);
     applyPaletteToDocument(next);
@@ -242,13 +288,10 @@ export default function Home() {
   };
 
   const handleSettingsLayoutChange = (next: SettingsLayoutId) => {
+    if (!IS_DEV_TOOLS_ENABLED) return;
     setSettingsLayout(next);
     writeSettingsLayoutPreference(next);
-    if (next === "drawer") {
-      setDrawerOpen(true);
-    } else {
-      setDrawerOpen(false);
-    }
+    setDrawerOpen(next === "drawer");
   };
 
   const handlePreviewFx = () => {
@@ -454,6 +497,7 @@ export default function Home() {
           onConfirm: () => setPendingConfirm(null),
         };
 
+  const effectiveLayout: SettingsLayoutId = IS_DEV_TOOLS_ENABLED ? settingsLayout : "drawer";
   const activePaletteColor =
     PALETTE_PRESETS.find((p) => p.id === palette)?.swatches[0] ?? "#1d5c54";
 
@@ -468,7 +512,6 @@ export default function Home() {
     effectStyle,
     soundEnabled,
     spinning,
-    showPaletteControls: true,
     onPaletteChange: handlePaletteChange,
     onEffectStyleChange: handleEffectStyleChange,
     onPreviewFx: handlePreviewFx,
@@ -485,7 +528,7 @@ export default function Home() {
   return (
     <div
       className="app-shell mx-auto max-w-[1360px] px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-7 lg:pb-12"
-      data-settings-layout={settingsLayout}
+      data-settings-layout={effectiveLayout}
     >
       <header className="app-header flex items-center justify-between flex-wrap gap-3 sm:gap-4 pb-4 sm:pb-5 mb-5 sm:mb-7">
         <a href="#turntable-heading" className="skip-link visually-hidden">
@@ -534,18 +577,35 @@ export default function Home() {
             <span className="sm:hidden">{showDemo ? "收起示範" : "示範"}</span>
           </button>
 
-          {settingsLayout === "drawer" && (
+          {effectiveLayout === "drawer" && (
             <button
               type="button"
               className="header-pill-btn header-settings-btn"
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
             >
-              <span
-                className="header-palette-dot"
-                style={{ backgroundColor: activePaletteColor }}
-                aria-hidden="true"
-              />
+              {IS_DEV_TOOLS_ENABLED ? (
+                <span
+                  className="header-palette-dot"
+                  style={{ backgroundColor: activePaletteColor }}
+                  aria-hidden="true"
+                />
+              ) : (
+                <svg
+                  className="btn-icon"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="2.6" />
+                  <path
+                    d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
               <span>設定</span>
             </button>
           )}
@@ -573,13 +633,15 @@ export default function Home() {
       </header>
 
       <main id="main-content">
-        <div className="preview-switchers-stack">
-          <PaletteTabBar palette={palette} onPaletteChange={handlePaletteChange} />
-          <SettingsStyleBar
-            layout={settingsLayout}
-            onLayoutChange={handleSettingsLayoutChange}
-          />
-        </div>
+        {IS_DEV_TOOLS_ENABLED && DevPaletteTabBar && DevStyleSwitcherBar && (
+          <div className="preview-switchers-stack">
+            <DevPaletteTabBar palette={palette} onPaletteChange={handlePaletteChange} />
+            <DevStyleSwitcherBar
+              layout={settingsLayout}
+              onLayoutChange={handleSettingsLayoutChange}
+            />
+          </div>
+        )}
 
         {showDemo && (
           <ShowcaseDrawer
@@ -740,9 +802,11 @@ export default function Home() {
                 />
               )}
 
-              {settingsLayout === "dock" && (
-                <SettingsDockPanel {...sharedSettingsProps} />
-              )}
+              {IS_DEV_TOOLS_ENABLED &&
+                effectiveLayout === "dock" &&
+                DevSettingsDockPanel && (
+                  <DevSettingsDockPanel {...sharedSettingsProps} />
+                )}
             </fieldset>
           </div>
 
@@ -768,22 +832,44 @@ export default function Home() {
       </main>
 
       <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-10 sm:mt-12 pt-5 sm:pt-6">
-        <span>PickLoop · 轉個念（開發模式）</span>
+        <span>{IS_DEV_TOOLS_ENABLED ? "PickLoop · 轉個念（本地開發模式）" : "PickLoop · 轉個念"}</span>
         <span>資料僅存於本機瀏覽器，可於設定中匯出備份。</span>
       </footer>
 
-      {settingsLayout === "floating" && (
-        <SettingsFloatingBar {...sharedSettingsProps} />
-      )}
+      {IS_DEV_TOOLS_ENABLED &&
+        effectiveLayout === "floating" &&
+        DevSettingsFloatingBar && (
+          <DevSettingsFloatingBar {...sharedSettingsProps} />
+        )}
 
-      {settingsLayout === "drawer" && (
+      {effectiveLayout === "drawer" && (
         <SettingsDrawer
           {...sharedSettingsProps}
           open={drawerOpen}
-          layout={settingsLayout}
-          onLayoutChange={handleSettingsLayoutChange}
           onClose={() => setDrawerOpen(false)}
-          showLayoutSwitcher
+          headerSlot={
+            IS_DEV_TOOLS_ENABLED && DevStyleSwitcherBar ? (
+              <DevStyleSwitcherBar
+                layout={settingsLayout}
+                onLayoutChange={(next) => {
+                  if (next !== "drawer") setDrawerOpen(false);
+                  handleSettingsLayoutChange(next);
+                }}
+                compact
+              />
+            ) : undefined
+          }
+          extraSectionSlot={
+            IS_DEV_TOOLS_ENABLED && DevPaletteSection ? (
+              <section className="drawer-card">
+                <h3>配色主題</h3>
+                <DevPaletteSection
+                  palette={palette}
+                  onPaletteChange={handlePaletteChange}
+                />
+              </section>
+            ) : undefined
+          }
         />
       )}
 
