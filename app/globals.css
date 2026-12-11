@@ -514,11 +514,10 @@ h3:not(:where(.ss-stage *)) {
 }
 
 .brand-logo-svg {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   display: block;
-  filter: drop-shadow(0 3px 10px var(--shadow-color-sm));
 }
 
 .brand-mark {
@@ -1384,14 +1383,47 @@ summary:hover {
 
 .stage {
   position: sticky;
-  top: 24px;
+  top: 16px;
   text-align: center;
   min-width: 0;
-  padding: 32px 28px;
   border-radius: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-panel);
+}
+
+.stage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "title"
+    "wheel"
+    "controls";
+  justify-items: center;
+  gap: 16px;
+}
+
+.stage-title {
+  grid-area: title;
+  width: 100%;
+  max-width: 540px;
+}
+
+.stage-wheel-col {
+  grid-area: wheel;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.stage-controls-col {
+  grid-area: controls;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
 }
 
 .stage-topbar {
@@ -1400,12 +1432,7 @@ summary:hover {
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 10px;
-}
-
-.stage-title {
-  max-width: 540px;
-  margin: 0 auto;
+  margin-bottom: 8px;
 }
 
 .eyebrow {
@@ -1437,18 +1464,94 @@ summary:hover {
 
 .stage-title p {
   color: var(--muted);
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 14px;
 }
 
-/* Turntable Assembly — Stationary Machined Rim + Smooth Anti-Aliased Disc */
+/* Turntable Assembly — Viewport-Height-Safe Full Circle */
 .wheel-wrap {
   position: relative;
-  width: min(100%, 496px);
+  width: min(86vw, 420px, max(240px, calc(100dvh - 300px)));
   aspect-ratio: 1;
-  margin: 28px auto 20px;
+  margin: 4px auto;
   padding: 0;
   isolation: isolate;
+}
+
+/* 1080p+ Widescreen Single-Viewport Stage: Full Circle Left | Title + Result + CTA Right */
+@media (min-width: 1280px) {
+  .stage {
+    text-align: left;
+  }
+
+  .stage-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(276px, 340px);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "wheel title"
+      "wheel controls";
+    align-items: center;
+    align-content: center;
+    justify-items: stretch;
+    column-gap: 36px;
+    row-gap: 18px;
+    min-height: min(560px, calc(100dvh - 150px));
+  }
+
+  .stage-title {
+    align-self: end;
+    max-width: none;
+  }
+
+  .stage-topbar {
+    justify-content: flex-start;
+  }
+
+  .stage-controls-col {
+    align-self: start;
+    align-items: stretch;
+    max-width: none;
+  }
+
+  .wheel-wrap {
+    width: min(100%, 496px, max(320px, calc(100dvh - 176px)));
+    margin: 0 auto;
+  }
+
+  .stage-controls-col .result {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .stage-controls-col .result-readout {
+    align-items: flex-start;
+  }
+
+  .stage-controls-col .result-actions {
+    justify-content: flex-start;
+  }
+
+  .stage-controls-col .spin-actions {
+    align-items: stretch;
+  }
+
+  .stage-controls-col .spin-button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .stage-controls-col .kbd-hint {
+    justify-content: center;
+  }
+
+  .stage-controls-col .wheel-hint {
+    margin: 0;
+    min-height: 0;
+    max-width: none;
+  }
 }
 
 /* Stationary circular chassis drop shadow (never rotates -> zero jagged edge) */
@@ -3182,13 +3285,75 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
 
   .workspace[data-sidebar-collapsed="true"] .stage {
     width: 100%;
-    max-width: 780px;
+    max-width: 1060px;
     margin-inline: auto;
-    padding: 36px 40px;
+    padding: 28px 36px;
+    text-align: left;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "wheel title"
+      "wheel controls";
+    align-items: center;
+    align-content: center;
+    justify-items: stretch;
+    column-gap: 44px;
+    row-gap: 18px;
+    min-height: min(600px, calc(100dvh - 150px));
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-title {
+    align-self: end;
+    max-width: none;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-topbar {
+    justify-content: flex-start;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col {
+    align-self: start;
+    align-items: stretch;
+    max-width: none;
   }
 
   .workspace[data-sidebar-collapsed="true"] .wheel-wrap {
-    width: min(100%, 532px);
+    width: min(100%, 560px, max(340px, calc(100dvh - 165px)));
+    margin: 0 auto;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-readout {
+    align-items: flex-start;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-actions {
+    justify-content: flex-start;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-actions {
+    align-items: stretch;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .wheel-hint {
+    margin: 0;
+    min-height: 0;
+    max-width: none;
   }
 }
 

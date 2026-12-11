@@ -340,43 +340,45 @@ export function TurntableStage({
 
   return (
     <section
-      className="stage order-first lg:order-none px-4 py-6 sm:px-7 sm:py-8"
+      className="stage order-first lg:order-none px-4 py-5 sm:px-6 sm:py-6 xl:px-8 xl:py-7"
       id="turntable-stage"
       data-fx-style={effectStyle}
       aria-labelledby="turntable-heading"
     >
-      <div className="stage-title">
-        <div className="stage-topbar">
-          <span className="eyebrow">留一點空間，給意想不到</span>
-          {sidebarCollapsed && (
-            <button
-              type="button"
-              className="focus-banner-pill"
-              onClick={onExpandSidebar}
-            >
-              <span className="lg:hidden">展開轉盤與選項</span>
-              <span className="hidden lg:inline">專注模式 · 展開編輯欄</span>
-            </button>
-          )}
+      <div className="stage-layout">
+        <div className="stage-title">
+          <div className="stage-topbar">
+            <span className="eyebrow">留一點空間，給意想不到</span>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                className="focus-banner-pill"
+                onClick={onExpandSidebar}
+              >
+                <span className="lg:hidden">展開轉盤與選項</span>
+                <span className="hidden lg:inline">專注模式 · 展開編輯欄</span>
+              </button>
+            )}
+          </div>
+          <h1 id="turntable-heading" tabIndex={-1} className="text-2xl sm:text-[28px]">
+            {wheel?.name || "從一個念頭開始"}
+          </h1>
+          <p className="text-sm">
+            {enabled.length
+              ? `${enabled.length} 個可能，點中間的「念」或右側按鈕就能轉。`
+              : sidebarCollapsed
+              ? "點上方按鈕展開編輯欄，加入並啟用選項即可開始。"
+              : "在左側加入並啟用選項，就可以開始。"}
+          </p>
         </div>
-        <h1 id="turntable-heading" tabIndex={-1} className="text-2xl sm:text-[28px]">
-          {wheel?.name || "從一個念頭開始"}
-        </h1>
-        <p className="text-sm">
-          {enabled.length
-            ? `${enabled.length} 個可能，點中間的「念」或下方按鈕就能轉。`
-            : sidebarCollapsed
-            ? "點上方按鈕展開編輯欄，加入並啟用選項即可開始。"
-            : "在左側加入並啟用選項，就可以開始。"}
-        </p>
-      </div>
 
-      <div
-        className="wheel-wrap w-[min(86vw,348px)] sm:w-[min(82vw,440px)] lg:w-[min(100%,496px)]"
-        data-spinning={spinning || undefined}
-        data-settled={hasSettledResult || undefined}
-        data-can-spin={canSpin || undefined}
-      >
+        <div className="stage-wheel-col">
+          <div
+            className="wheel-wrap"
+            data-spinning={spinning || undefined}
+            data-settled={hasSettledResult || undefined}
+            data-can-spin={canSpin || undefined}
+          >
         <div className="wheel-halo" aria-hidden="true" />
         <div className="wheel-chassis" aria-hidden="true" />
 
@@ -595,59 +597,63 @@ export function TurntableStage({
             念
           </span>
         </button>
-      </div>
-
-      <p className="wheel-hint">
-        {enabled.length > MAX_RENDERED_SLICES
-          ? "選項較多，盤面以分組色塊呈現；每個啟用選項的抽中機率相同。"
-          : enabled.length > 16
-          ? "盤面數字對應已啟用選項的順序，完整名稱見清單。"
-          : "每個啟用的選項，都有相同機會。"}
-      </p>
-
-      <div className="spin-actions">
-        <button
-          type="button"
-          className="spin-button"
-          disabled={!canSpin}
-          onClick={() => void spin()}
-        >
-          {spinning ? "念頭轉動中…" : result ? "再轉一次 ↻" : "轉個念 ↻"}
-        </button>
-        {enabled.length > 0 && (
-          <span className="kbd-hint" aria-hidden="true">
-            點擊軸心「念」或按 <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd>
-          </span>
-        )}
-      </div>
-
-      <div className={`result ${result ? "has-result" : ""} ${spinning ? "is-spinning" : ""}`}>
-        {result && <span className="result-sheen" key={celebrationKey} aria-hidden="true" />}
-        <div role="status" aria-live="polite" aria-atomic="true" className="result-readout">
-          <span>
-            {result
-              ? "這次，就決定是"
-              : spinning
-              ? "指針正掃過…"
-              : "下一個答案，等你轉出來。"}
-          </span>
-          {spinning && liveTicker && (
-            <strong className="result-live-ticker" aria-hidden="true">
-              {liveTicker}
-            </strong>
-          )}
-          {result && !spinning && <strong>{result}</strong>}
+          </div>
         </div>
-        {result && resultId && wheel && (
-          <div className="result-actions">
+
+        <div className="stage-controls-col">
+          <div className={`result ${result ? "has-result" : ""} ${spinning ? "is-spinning" : ""}`}>
+            {result && <span className="result-sheen" key={celebrationKey} aria-hidden="true" />}
+            <div role="status" aria-live="polite" aria-atomic="true" className="result-readout">
+              <span>
+                {result
+                  ? "這次，就決定是"
+                  : spinning
+                  ? "指針正掃過…"
+                  : "下一個答案，等你轉出來。"}
+              </span>
+              {spinning && liveTicker && (
+                <strong className="result-live-ticker" aria-hidden="true">
+                  {liveTicker}
+                </strong>
+              )}
+              {result && !spinning && <strong>{result}</strong>}
+            </div>
+            {result && resultId && wheel && (
+              <div className="result-actions">
+                <button
+                  type="button"
+                  onClick={() => onDisableResult(resultId, result)}
+                >
+                  本輪暫時停用此項
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="spin-actions">
             <button
               type="button"
-              onClick={() => onDisableResult(resultId, result)}
+              className="spin-button"
+              disabled={!canSpin}
+              onClick={() => void spin()}
             >
-              本輪暫時停用此項
+              {spinning ? "念頭轉動中…" : result ? "再轉一次 ↻" : "轉個念 ↻"}
             </button>
+            {enabled.length > 0 && (
+              <span className="kbd-hint" aria-hidden="true">
+                點擊軸心「念」或按 <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd>
+              </span>
+            )}
           </div>
-        )}
+
+          <p className="wheel-hint">
+            {enabled.length > MAX_RENDERED_SLICES
+              ? "選項較多，盤面以分組色塊呈現；每個啟用選項的抽中機率相同。"
+              : enabled.length > 16
+              ? "盤面數字對應已啟用選項的順序，完整名稱見清單。"
+              : "每個啟用的選項，都有相同機會。"}
+          </p>
+        </div>
       </div>
     </section>
   );

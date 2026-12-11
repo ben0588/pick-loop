@@ -536,17 +536,17 @@ export default function Home() {
 
   return (
     <div
-      className="app-shell mx-auto max-w-[1360px] px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-7 lg:pb-12"
+      className="app-shell mx-auto max-w-[1440px] px-3.5 pt-3 pb-8 sm:px-6 sm:pt-4 lg:px-8 lg:pt-4 lg:pb-8"
       data-settings-layout={effectiveLayout}
     >
-      <header className="app-header flex items-center justify-between flex-wrap gap-3 sm:gap-4 pb-4 sm:pb-5 mb-5 sm:mb-7">
+      <header className="app-header flex items-center justify-between flex-wrap gap-3 pb-3 sm:pb-3.5 mb-4">
         <a href="#turntable-heading" className="skip-link visually-hidden">
           跳至主要轉盤
         </a>
         <div className="brand-group flex items-center gap-3">
           <BrandLogo />
           <div>
-            <a className="brand text-xl sm:text-2xl" href="/">
+            <a className="brand text-xl sm:text-[22px]" href="/">
               轉個念<span>PickLoop</span>
             </a>
             <p className="brand-subtitle hidden sm:block">選不出來，就轉個念。</p>
@@ -643,7 +643,7 @@ export default function Home() {
 
       <main id="main-content">
         {IS_DEV_TOOLS_ENABLED && DevPaletteTabBar && DevStyleSwitcherBar && (
-          <div className="preview-switchers-stack">
+          <div className="preview-switchers-stack grid grid-cols-1 xl:grid-cols-2 gap-2.5 mb-4">
             <DevPaletteTabBar palette={palette} onPaletteChange={handlePaletteChange} />
             <DevStyleSwitcherBar
               layout={settingsLayout}
@@ -711,7 +711,7 @@ export default function Home() {
         )}
 
         <div
-          className="workspace grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] gap-5 lg:gap-7 items-start"
+          className="workspace grid grid-cols-1 lg:grid-cols-[316px_minmax(0,1fr)] gap-4 lg:gap-6 items-start"
           data-sidebar-collapsed={sidebarCollapsed || undefined}
         >
           <div

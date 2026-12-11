@@ -131,14 +131,16 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                   <aside className="pl-demo__sidebar">
                     <div className="pl-demo__side-head">
                       <span className="pl-demo__logo" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none">
+                        <svg viewBox="0 0 36 36" fill="none">
                           <path
-                            d="M16.6 6.4A7.2 7.2 0 1 1 8.6 5.8"
-                            stroke="var(--ss-accent)"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
+                            d="M 16.5 19.5 L 28.4 12.6 A 13.7 13.7 0 1 1 16.5 5.8 Z"
+                            fill="var(--ss-accent)"
                           />
-                          <circle cx="12" cy="12.2" r="2.8" fill="#a84e18" />
+                          <path
+                            d="M 19.6 16.4 L 19.6 3.5 A 12.9 12.9 0 0 1 30.8 9.95 Z"
+                            fill="#a84e18"
+                          />
+                          <circle cx="16.5" cy="19.5" r="3.1" fill="var(--ss-surface)" />
                         </svg>
                       </span>
                       <Bar w={52} h={6} tone={4} />
