@@ -10,11 +10,7 @@ import {
   useRef,
 } from "react";
 import { type Data, type Wheel, MAX_IMPORT_BYTES } from "../lib/data";
-import {
-  EFFECT_STYLE_PRESETS,
-  type EffectStyleId,
-  type PaletteId,
-} from "../lib/preferences";
+import { type EffectStyleId, type PaletteId } from "../lib/preferences";
 import {
   type ImportMode,
   type ParsedImport,
@@ -47,14 +43,6 @@ export type SettingsSharedProps = {
   onMessage: (message: string) => void;
 };
 
-const DURATION_OPTIONS = [
-  { value: 2, label: "2秒", desc: "極速" },
-  { value: 4, label: "4秒", desc: "輕快" },
-  { value: 6, label: "6秒", desc: "標準" },
-  { value: 8, label: "8秒", desc: "懸念" },
-  { value: 12, label: "12秒", desc: "超長" },
-] as const;
-
 export function handleTablistArrowKey<T extends string>(
   event: KeyboardEvent<HTMLButtonElement>,
   items: readonly T[],
@@ -80,115 +68,31 @@ export function handleTablistArrowKey<T extends string>(
   });
 }
 
-export function EffectsSection({
-  duration,
-  effectStyle,
+export function SoundToggleRow({
   soundEnabled,
-  spinning,
-  onDurationChange,
-  onEffectStyleChange,
-  onPreviewFx,
   onSoundEnabledChange,
 }: {
-  duration: number;
-  effectStyle: EffectStyleId;
   soundEnabled: boolean;
-  spinning: boolean;
-  onDurationChange: (duration: number) => void;
-  onEffectStyleChange: (style: EffectStyleId) => void;
-  onPreviewFx: () => void;
   onSoundEnabledChange: (enabled: boolean) => void;
 }) {
-  const fxLabelId = useId();
-  const durationLabelId = useId();
-
   return (
-    <div className="settings-section-stack">
-      <div>
-        <div className="field-label-row">
-          <span className="field-label" id={fxLabelId}>
-            落定與旋轉特效
-          </span>
-          <button
-            type="button"
-            className="fx-preview-btn"
-            disabled={spinning}
-            onClick={onPreviewFx}
-          >
-            試放特效
-          </button>
-        </div>
-        <div
-          className="fx-grid grid grid-cols-1 sm:grid-cols-2 gap-2"
-          role="group"
-          aria-labelledby={fxLabelId}
-        >
-          {EFFECT_STYLE_PRESETS.map((preset) => {
-            const active = effectStyle === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className="fx-card"
-                aria-pressed={active}
-                onClick={() => onEffectStyleChange(preset.id)}
-              >
-                <span className="fx-card-top">
-                  <span className="fx-card-name">
-                    {active && <span aria-hidden="true">✓</span>}
-                    {preset.name}
-                  </span>
-                  <span className="fx-card-badge">{preset.badge}</span>
-                </span>
-                <span className="fx-card-desc">{preset.description}</span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="sound-toggle-row">
+      <div className="sound-toggle-copy">
+        <strong>撥針與揭曉音效</strong>
+        <span className="muted">純瀏覽器即時合成棘輪撥動聲與和弦提示音</span>
       </div>
-
-      <div>
-        <span className="field-label" id={durationLabelId}>
-          轉盤轉動時間
+      <button
+        type="button"
+        role="switch"
+        aria-checked={soundEnabled}
+        className="toggle-switch"
+        onClick={() => onSoundEnabledChange(!soundEnabled)}
+      >
+        <span className="toggle-switch-track" aria-hidden="true">
+          <span className="toggle-switch-thumb" />
         </span>
-        <div
-          className="duration-pills grid grid-cols-3 sm:grid-cols-5 gap-1.5"
-          role="group"
-          aria-labelledby={durationLabelId}
-        >
-          {DURATION_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              className="duration-pill"
-              aria-pressed={duration === opt.value}
-              onClick={() => onDurationChange(opt.value)}
-            >
-              <strong>{opt.label}</strong>
-              <span>{opt.desc}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="sound-toggle-row">
-        <div className="sound-toggle-copy">
-          <strong>撥針與揭曉音效</strong>
-          <span className="muted">純瀏覽器即時合成棘輪撥動聲與和弦提示音</span>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={soundEnabled}
-          className="toggle-switch"
-          onClick={() => onSoundEnabledChange(!soundEnabled)}
-        >
-          <span className="toggle-switch-track" aria-hidden="true">
-            <span className="toggle-switch-thumb" />
-          </span>
-          <span className="toggle-switch-label">{soundEnabled ? "已開啟" : "靜音"}</span>
-        </button>
-      </div>
+        <span className="toggle-switch-label">{soundEnabled ? "已開啟" : "靜音"}</span>
+      </button>
     </div>
   );
 }
@@ -341,7 +245,7 @@ export function BackupSection({
 }
 
 /* ==========================================================================
-   Slide-Over Modal <dialog> Settings Drawer (Production default)
+   Slide-Over Modal <dialog> Settings Drawer (Production: Sound + Backup only)
    ========================================================================== */
 
 export function SettingsDrawer({
@@ -452,24 +356,17 @@ export function SettingsDrawer({
         {headerSlot && <div className="settings-drawer-switcher">{headerSlot}</div>}
 
         <div className="settings-drawer-body">
-          <section className="drawer-card">
-            <h3>特效與轉動節奏</h3>
-            <EffectsSection
-              duration={props.data.settings.duration}
-              effectStyle={props.effectStyle}
-              soundEnabled={props.soundEnabled}
-              spinning={props.spinning}
-              onDurationChange={props.onDurationChange}
-              onEffectStyleChange={props.onEffectStyleChange}
-              onPreviewFx={() => {
-                beginAnimatedClose();
-                window.setTimeout(() => props.onPreviewFx(), 240);
-              }}
-              onSoundEnabledChange={props.onSoundEnabledChange}
-            />
-          </section>
-
-          {extraSectionSlot}
+          {extraSectionSlot ? (
+            extraSectionSlot
+          ) : (
+            <section className="drawer-card">
+              <h3>音效設定</h3>
+              <SoundToggleRow
+                soundEnabled={props.soundEnabled}
+                onSoundEnabledChange={props.onSoundEnabledChange}
+              />
+            </section>
+          )}
 
           <section className="drawer-card">
             <h3>資料匯入與備份</h3>

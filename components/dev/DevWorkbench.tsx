@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   EFFECT_STYLE_PRESETS,
+  type EffectStyleId,
   PALETTE_PRESETS,
   type PaletteId,
   SETTINGS_LAYOUT_OPTIONS,
@@ -10,13 +11,120 @@ import {
 } from "../../lib/preferences";
 import {
   BackupSection,
-  EffectsSection,
   type SettingsSharedProps,
+  SoundToggleRow,
   handleTablistArrowKey,
 } from "../SettingsExperience";
 
+const DURATION_OPTIONS = [
+  { value: 2, label: "2秒", desc: "極速" },
+  { value: 4, label: "4秒", desc: "輕快" },
+  { value: 6, label: "6秒", desc: "標準" },
+  { value: 8, label: "8秒", desc: "懸念" },
+  { value: 12, label: "12秒", desc: "超長" },
+] as const;
+
 type DockTabId = "effects" | "palette" | "backup";
 type FloatingSheetId = "effects" | "backup" | null;
+
+export function DevEffectsSection({
+  duration,
+  effectStyle,
+  soundEnabled,
+  spinning,
+  onDurationChange,
+  onEffectStyleChange,
+  onPreviewFx,
+  onSoundEnabledChange,
+}: {
+  duration: number;
+  effectStyle: EffectStyleId;
+  soundEnabled: boolean;
+  spinning: boolean;
+  onDurationChange: (duration: number) => void;
+  onEffectStyleChange: (style: EffectStyleId) => void;
+  onPreviewFx: () => void;
+  onSoundEnabledChange: (enabled: boolean) => void;
+}) {
+  const fxLabelId = useId();
+  const durationLabelId = useId();
+
+  return (
+    <div className="settings-section-stack">
+      <div>
+        <div className="field-label-row">
+          <span className="field-label" id={fxLabelId}>
+            落定與旋轉特效
+          </span>
+          <button
+            type="button"
+            className="fx-preview-btn"
+            disabled={spinning}
+            onClick={onPreviewFx}
+          >
+            試放特效
+          </button>
+        </div>
+        <div
+          className="fx-grid grid grid-cols-1 sm:grid-cols-2 gap-2"
+          role="group"
+          aria-labelledby={fxLabelId}
+        >
+          {EFFECT_STYLE_PRESETS.map((preset) => {
+            const active = effectStyle === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className="fx-card"
+                aria-pressed={active}
+                onClick={() => onEffectStyleChange(preset.id)}
+              >
+                <span className="fx-card-top">
+                  <span className="fx-card-name">
+                    {active && <span aria-hidden="true">✓</span>}
+                    {preset.name}
+                  </span>
+                  <span className="fx-card-badge">{preset.badge}</span>
+                </span>
+                <span className="fx-card-desc">{preset.description}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <span className="field-label" id={durationLabelId}>
+          轉盤轉動時間
+        </span>
+        <div
+          className="duration-pills grid grid-cols-3 sm:grid-cols-5 gap-1.5"
+          role="group"
+          aria-labelledby={durationLabelId}
+        >
+          {DURATION_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className="duration-pill"
+              aria-pressed={duration === opt.value}
+              onClick={() => onDurationChange(opt.value)}
+            >
+              <strong>{opt.label}</strong>
+              <span>{opt.desc}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <SoundToggleRow
+        soundEnabled={soundEnabled}
+        onSoundEnabledChange={onSoundEnabledChange}
+      />
+    </div>
+  );
+}
 
 export function DevStyleSwitcherBar({
   layout,
@@ -232,7 +340,7 @@ export function DevSettingsDockPanel(props: SettingsSharedProps) {
         key={activeTab}
       >
         {activeTab === "effects" && (
-          <EffectsSection
+          <DevEffectsSection
             duration={props.data.settings.duration}
             effectStyle={props.effectStyle}
             soundEnabled={props.soundEnabled}
@@ -317,7 +425,7 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
             </button>
           </div>
           {openSheet === "effects" ? (
-            <EffectsSection
+            <DevEffectsSection
               duration={props.data.settings.duration}
               effectStyle={props.effectStyle}
               soundEnabled={props.soundEnabled}

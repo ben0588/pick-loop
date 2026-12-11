@@ -85,6 +85,13 @@ const DevStyleSwitcherBar =
       )
     : null;
 
+const DevEffectsSection =
+  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevEffectsSection), {
+        ssr: false,
+      })
+    : null;
+
 const DevPaletteSection =
   process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteSection), {
@@ -498,6 +505,8 @@ export default function Home() {
         };
 
   const effectiveLayout: SettingsLayoutId = IS_DEV_TOOLS_ENABLED ? settingsLayout : "drawer";
+  const effectiveEffectStyle: EffectStyleId = IS_DEV_TOOLS_ENABLED ? effectStyle : "firework";
+  const effectiveDuration = IS_DEV_TOOLS_ENABLED ? data.settings.duration : 6;
   const activePaletteColor =
     PALETTE_PRESETS.find((p) => p.id === palette)?.swatches[0] ?? "#1d5c54";
 
@@ -813,8 +822,8 @@ export default function Home() {
           <TurntableStage
             wheel={wheel}
             enabled={enabled}
-            durationSeconds={data.settings.duration}
-            effectStyle={effectStyle}
+            durationSeconds={effectiveDuration}
+            effectStyle={effectiveEffectStyle}
             soundEnabled={soundEnabled}
             fxPreviewNonce={fxPreviewNonce}
             spinning={spinning}
@@ -860,14 +869,34 @@ export default function Home() {
             ) : undefined
           }
           extraSectionSlot={
-            IS_DEV_TOOLS_ENABLED && DevPaletteSection ? (
-              <section className="drawer-card">
-                <h3>配色主題</h3>
-                <DevPaletteSection
-                  palette={palette}
-                  onPaletteChange={handlePaletteChange}
-                />
-              </section>
+            IS_DEV_TOOLS_ENABLED && DevEffectsSection && DevPaletteSection ? (
+              <>
+                <section className="drawer-card">
+                  <h3>特效與轉動節奏</h3>
+                  <DevEffectsSection
+                    duration={data.settings.duration}
+                    effectStyle={effectStyle}
+                    soundEnabled={soundEnabled}
+                    spinning={spinning}
+                    onDurationChange={(duration) =>
+                      setData((d) => (d ? setSpinDuration(d, duration) : d))
+                    }
+                    onEffectStyleChange={handleEffectStyleChange}
+                    onPreviewFx={() => {
+                      setDrawerOpen(false);
+                      window.setTimeout(() => handlePreviewFx(), 240);
+                    }}
+                    onSoundEnabledChange={handleSoundEnabledChange}
+                  />
+                </section>
+                <section className="drawer-card">
+                  <h3>配色主題</h3>
+                  <DevPaletteSection
+                    palette={palette}
+                    onPaletteChange={handlePaletteChange}
+                  />
+                </section>
+              </>
             ) : undefined
           }
         />
