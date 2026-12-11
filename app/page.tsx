@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../components/BrandLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import {
+  PaletteTabBar,
+  SettingsDockPanel,
   SettingsDrawer,
+  SettingsFloatingBar,
   type SettingsSharedProps,
+  SettingsStyleBar,
 } from "../components/SettingsExperience";
 import { ShowcaseDrawer } from "../components/ShowcaseDrawer";
 import { TurntableStage } from "../components/TurntableStage";
@@ -18,19 +22,29 @@ import {
   DEFAULT_COLOR_SCHEME,
   DEFAULT_EFFECT_STYLE,
   DEFAULT_PALETTE,
+  DEFAULT_SETTINGS_LAYOUT,
   EFFECT_STYLE_STORAGE_KEY,
+  PALETTE_PRESETS,
+  PALETTE_STORAGE_KEY,
+  SETTINGS_LAYOUT_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
   SOUND_ENABLED_STORAGE_KEY,
   type ColorSchemePreference,
   type EffectStyleId,
+  type PaletteId,
+  type SettingsLayoutId,
   applyColorSchemeToDocument,
   applyPaletteToDocument,
   readColorSchemePreference,
   readEffectStylePreference,
+  readPalettePreference,
+  readSettingsLayoutPreference,
   readSidebarCollapsed,
   readSoundEnabledPreference,
   writeColorSchemePreference,
   writeEffectStylePreference,
+  writePalettePreference,
+  writeSettingsLayoutPreference,
   writeSidebarCollapsed,
   writeSoundEnabledPreference,
 } from "../lib/preferences";
@@ -98,10 +112,12 @@ export default function Home() {
   const undoIdRef = useRef(0);
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
 
-  // Production UI preferences (default light, default washi, no system detection)
+  // Dev-mode UI preferences (default light, default washi, default floating dock + palette/layout switchers)
   const [colorScheme, setColorScheme] = useState<ColorSchemePreference>(DEFAULT_COLOR_SCHEME);
+  const [palette, setPalette] = useState<PaletteId>(DEFAULT_PALETTE);
   const [effectStyle, setEffectStyle] = useState<EffectStyleId>(DEFAULT_EFFECT_STYLE);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [settingsLayout, setSettingsLayout] = useState<SettingsLayoutId>(DEFAULT_SETTINGS_LAYOUT);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fxPreviewNonce, setFxPreviewNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -131,17 +147,21 @@ export default function Home() {
     if (typeof window === "undefined") return;
 
     const initialScheme = readColorSchemePreference();
+    const initialPalette = readPalettePreference();
     const initialEffectStyle = readEffectStylePreference();
     const initialSoundEnabled = readSoundEnabledPreference();
+    const initialSettingsLayout = readSettingsLayoutPreference();
     const desktopMql = window.matchMedia("(min-width: 1024px)");
 
     setColorScheme(initialScheme);
+    setPalette(initialPalette);
     setEffectStyle(initialEffectStyle);
     setSoundEnabled(initialSoundEnabled);
+    setSettingsLayout(initialSettingsLayout);
     setIsDesktopViewport(desktopMql.matches);
     setSidebarCollapsed(desktopMql.matches ? readSidebarCollapsed() : true);
     applyColorSchemeToDocument(initialScheme);
-    applyPaletteToDocument(DEFAULT_PALETTE);
+    applyPaletteToDocument(initialPalette);
 
     const onDesktopChange = (event: MediaQueryListEvent) => {
       setIsDesktopViewport(event.matches);
@@ -154,11 +174,19 @@ export default function Home() {
         setColorScheme(nextScheme);
         applyColorSchemeToDocument(nextScheme);
       }
+      if (event.key === PALETTE_STORAGE_KEY || event.key === null) {
+        const nextPalette = readPalettePreference();
+        setPalette(nextPalette);
+        applyPaletteToDocument(nextPalette);
+      }
       if (event.key === EFFECT_STYLE_STORAGE_KEY || event.key === null) {
         setEffectStyle(readEffectStylePreference());
       }
       if (event.key === SOUND_ENABLED_STORAGE_KEY || event.key === null) {
         setSoundEnabled(readSoundEnabledPreference());
+      }
+      if (event.key === SETTINGS_LAYOUT_STORAGE_KEY || event.key === null) {
+        setSettingsLayout(readSettingsLayoutPreference());
       }
       if (event.key === SIDEBAR_COLLAPSED_STORAGE_KEY || event.key === null) {
         if (desktopMql.matches) {
@@ -197,6 +225,12 @@ export default function Home() {
     setDemoThemeOverride(null);
   };
 
+  const handlePaletteChange = (next: PaletteId) => {
+    setPalette(next);
+    writePalettePreference(next);
+    applyPaletteToDocument(next);
+  };
+
   const handleEffectStyleChange = (next: EffectStyleId) => {
     setEffectStyle(next);
     writeEffectStylePreference(next);
@@ -205,6 +239,16 @@ export default function Home() {
   const handleSoundEnabledChange = (next: boolean) => {
     setSoundEnabled(next);
     writeSoundEnabledPreference(next);
+  };
+
+  const handleSettingsLayoutChange = (next: SettingsLayoutId) => {
+    setSettingsLayout(next);
+    writeSettingsLayoutPreference(next);
+    if (next === "drawer") {
+      setDrawerOpen(true);
+    } else {
+      setDrawerOpen(false);
+    }
   };
 
   const handlePreviewFx = () => {
@@ -410,6 +454,9 @@ export default function Home() {
           onConfirm: () => setPendingConfirm(null),
         };
 
+  const activePaletteColor =
+    PALETTE_PRESETS.find((p) => p.id === palette)?.swatches[0] ?? "#1d5c54";
+
   const sharedSettingsProps: SettingsSharedProps = {
     data,
     wheel,
@@ -417,12 +464,12 @@ export default function Home() {
     dedupe,
     importMode,
     pendingImport,
-    palette: DEFAULT_PALETTE,
+    palette,
     effectStyle,
     soundEnabled,
     spinning,
-    showPaletteControls: false,
-    onPaletteChange: () => undefined,
+    showPaletteControls: true,
+    onPaletteChange: handlePaletteChange,
     onEffectStyleChange: handleEffectStyleChange,
     onPreviewFx: handlePreviewFx,
     onSoundEnabledChange: handleSoundEnabledChange,
@@ -436,7 +483,10 @@ export default function Home() {
   };
 
   return (
-    <div className="app-shell mx-auto max-w-[1360px] px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-7 lg:pb-12">
+    <div
+      className="app-shell mx-auto max-w-[1360px] px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-7 lg:pb-12"
+      data-settings-layout={settingsLayout}
+    >
       <header className="app-header flex items-center justify-between flex-wrap gap-3 sm:gap-4 pb-4 sm:pb-5 mb-5 sm:mb-7">
         <a href="#turntable-heading" className="skip-link visually-hidden">
           跳至主要轉盤
@@ -484,25 +534,21 @@ export default function Home() {
             <span className="sm:hidden">{showDemo ? "收起示範" : "示範"}</span>
           </button>
 
-          <button
-            type="button"
-            className="header-pill-btn header-settings-btn"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(true)}
-          >
-            <svg
-              className="btn-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              aria-hidden="true"
+          {settingsLayout === "drawer" && (
+            <button
+              type="button"
+              className="header-pill-btn header-settings-btn"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(true)}
             >
-              <circle cx="10" cy="10" r="2.6" />
-              <path d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4" strokeLinecap="round" />
-            </svg>
-            <span>設定</span>
-          </button>
+              <span
+                className="header-palette-dot"
+                style={{ backgroundColor: activePaletteColor }}
+                aria-hidden="true"
+              />
+              <span>設定</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -527,6 +573,14 @@ export default function Home() {
       </header>
 
       <main id="main-content">
+        <div className="preview-switchers-stack">
+          <PaletteTabBar palette={palette} onPaletteChange={handlePaletteChange} />
+          <SettingsStyleBar
+            layout={settingsLayout}
+            onLayoutChange={handleSettingsLayoutChange}
+          />
+        </div>
+
         {showDemo && (
           <ShowcaseDrawer
             theme={demoTheme}
@@ -685,6 +739,10 @@ export default function Home() {
                   }}
                 />
               )}
+
+              {settingsLayout === "dock" && (
+                <SettingsDockPanel {...sharedSettingsProps} />
+              )}
             </fieldset>
           </div>
 
@@ -710,15 +768,24 @@ export default function Home() {
       </main>
 
       <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-10 sm:mt-12 pt-5 sm:pt-6">
-        <span>PickLoop · 轉個念</span>
+        <span>PickLoop · 轉個念（開發模式）</span>
         <span>資料僅存於本機瀏覽器，可於設定中匯出備份。</span>
       </footer>
 
-      <SettingsDrawer
-        {...sharedSettingsProps}
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-      />
+      {settingsLayout === "floating" && (
+        <SettingsFloatingBar {...sharedSettingsProps} />
+      )}
+
+      {settingsLayout === "drawer" && (
+        <SettingsDrawer
+          {...sharedSettingsProps}
+          open={drawerOpen}
+          layout={settingsLayout}
+          onLayoutChange={handleSettingsLayoutChange}
+          onClose={() => setDrawerOpen(false)}
+          showLayoutSwitcher
+        />
+      )}
 
       <UndoToast
         entry={undoSnapshot ? { id: undoSnapshot.id, label: undoSnapshot.label } : null}

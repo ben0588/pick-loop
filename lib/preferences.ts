@@ -38,7 +38,7 @@ export const SETTINGS_LAYOUT_STORAGE_KEY = "pickloop:settings-layout";
 export const DEFAULT_COLOR_SCHEME: ColorSchemePreference = "light";
 export const DEFAULT_PALETTE: PaletteId = "washi";
 export const DEFAULT_EFFECT_STYLE: EffectStyleId = "celebration";
-export const DEFAULT_SETTINGS_LAYOUT: SettingsLayoutId = "drawer";
+export const DEFAULT_SETTINGS_LAYOUT: SettingsLayoutId = "floating";
 
 export const PALETTE_PRESETS: readonly PalettePreset[] = [
   {
