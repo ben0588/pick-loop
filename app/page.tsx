@@ -1,13 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandLogo } from "../components/BrandLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { ImportExportPanel } from "../components/ImportExportPanel";
+import {
+  SettingsDrawer,
+  type SettingsSharedProps,
+} from "../components/SettingsExperience";
 import { ShowcaseDrawer } from "../components/ShowcaseDrawer";
 import { TurntableStage } from "../components/TurntableStage";
+import { UndoToast } from "../components/UndoToast";
 import { WheelEditor } from "../components/WheelEditor";
 import { WheelSidebar } from "../components/WheelSidebar";
-import { type Option, makeWheel } from "../lib/data";
+import { type Data, type Option, makeWheel } from "../lib/data";
+import {
+  COLOR_SCHEME_STORAGE_KEY,
+  DEFAULT_COLOR_SCHEME,
+  DEFAULT_EFFECT_STYLE,
+  DEFAULT_PALETTE,
+  EFFECT_STYLE_STORAGE_KEY,
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  SOUND_ENABLED_STORAGE_KEY,
+  type ColorSchemePreference,
+  type EffectStyleId,
+  applyColorSchemeToDocument,
+  applyPaletteToDocument,
+  readColorSchemePreference,
+  readEffectStylePreference,
+  readSidebarCollapsed,
+  readSoundEnabledPreference,
+  writeColorSchemePreference,
+  writeEffectStylePreference,
+  writeSidebarCollapsed,
+  writeSoundEnabledPreference,
+} from "../lib/preferences";
 import { readRawData } from "../lib/storage";
 import { usePickLoopStorage } from "../lib/use-pickloop-store";
 import {
@@ -35,6 +61,13 @@ type PendingConfirm =
   | { kind: "unblock-storage" }
   | null;
 
+type UndoSnapshot = {
+  id: number;
+  label: string;
+  previousData: Data;
+  previousFilter: string;
+};
+
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
@@ -61,11 +94,24 @@ export default function Home() {
   const [pendingImport, setPendingImport] = useState<ParsedImport | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
 
-  // Stageshow interactive demo controls (syncs with system color scheme until overridden)
+  // Undo toast snapshot state
+  const undoIdRef = useRef(0);
+  const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
+
+  // Production UI preferences (default light, default washi, no system detection)
+  const [colorScheme, setColorScheme] = useState<ColorSchemePreference>(DEFAULT_COLOR_SCHEME);
+  const [effectStyle, setEffectStyle] = useState<EffectStyleId>(DEFAULT_EFFECT_STYLE);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [fxPreviewNonce, setFxPreviewNonce] = useState(0);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [editorRevealKey, setEditorRevealKey] = useState(0);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(true);
+
+  // Stageshow interactive demo controls
   const [showDemo, setShowDemo] = useState(false);
   const [demoRun, setDemoRun] = useState(0);
   const [demoThemeOverride, setDemoThemeOverride] = useState<"light" | "dark" | null>(null);
-  const [systemTheme, setSystemTheme] = useState<"light" | "dark">("light");
 
   const handleRecoveryWarning = useCallback((warning: string) => {
     setMessage(warning);
@@ -80,33 +126,125 @@ export default function Home() {
     unblockStorage,
   } = usePickLoopStorage(handleRecoveryWarning);
 
-  // Track live system color-scheme changes
+  // Load persisted UI preferences & keep cross-tab changes in sync (no OS theme detection)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = (matches: boolean) => setSystemTheme(matches ? "dark" : "light");
-    sync(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => sync(event.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
+
+    const initialScheme = readColorSchemePreference();
+    const initialEffectStyle = readEffectStylePreference();
+    const initialSoundEnabled = readSoundEnabledPreference();
+    const desktopMql = window.matchMedia("(min-width: 1024px)");
+
+    setColorScheme(initialScheme);
+    setEffectStyle(initialEffectStyle);
+    setSoundEnabled(initialSoundEnabled);
+    setIsDesktopViewport(desktopMql.matches);
+    setSidebarCollapsed(desktopMql.matches ? readSidebarCollapsed() : true);
+    applyColorSchemeToDocument(initialScheme);
+    applyPaletteToDocument(DEFAULT_PALETTE);
+
+    const onDesktopChange = (event: MediaQueryListEvent) => {
+      setIsDesktopViewport(event.matches);
+      setSidebarCollapsed(event.matches ? readSidebarCollapsed() : true);
+    };
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === COLOR_SCHEME_STORAGE_KEY || event.key === null) {
+        const nextScheme = readColorSchemePreference();
+        setColorScheme(nextScheme);
+        applyColorSchemeToDocument(nextScheme);
+      }
+      if (event.key === EFFECT_STYLE_STORAGE_KEY || event.key === null) {
+        setEffectStyle(readEffectStylePreference());
+      }
+      if (event.key === SOUND_ENABLED_STORAGE_KEY || event.key === null) {
+        setSoundEnabled(readSoundEnabledPreference());
+      }
+      if (event.key === SIDEBAR_COLLAPSED_STORAGE_KEY || event.key === null) {
+        if (desktopMql.matches) {
+          setSidebarCollapsed(readSidebarCollapsed());
+        }
+      }
+    };
+
+    desktopMql.addEventListener("change", onDesktopChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      desktopMql.removeEventListener("change", onDesktopChange);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
-  // Dismiss notice banner on Escape when no modal dialog is open
+  // Dismiss notice banner or undo toast on Escape when no modal dialog is open
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pendingConfirm && message) {
-        setMessage("");
+      if (event.key === "Escape" && !pendingConfirm && !drawerOpen) {
+        if (undoSnapshot) setUndoSnapshot(null);
+        if (message) setMessage("");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [message, pendingConfirm]);
+  }, [drawerOpen, message, pendingConfirm, undoSnapshot]);
 
-  const demoTheme = demoThemeOverride ?? systemTheme;
+  const demoTheme = demoThemeOverride ?? colorScheme;
+
+  const handleToggleColorScheme = () => {
+    const next: ColorSchemePreference = colorScheme === "light" ? "dark" : "light";
+    setColorScheme(next);
+    writeColorSchemePreference(next);
+    applyColorSchemeToDocument(next);
+    setDemoThemeOverride(null);
+  };
+
+  const handleEffectStyleChange = (next: EffectStyleId) => {
+    setEffectStyle(next);
+    writeEffectStylePreference(next);
+  };
+
+  const handleSoundEnabledChange = (next: boolean) => {
+    setSoundEnabled(next);
+    writeSoundEnabledPreference(next);
+  };
+
+  const handlePreviewFx = () => {
+    setFxPreviewNonce((n) => n + 1);
+  };
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (!next) {
+        setEditorRevealKey((k) => k + 1);
+      }
+      if (isDesktopViewport) {
+        writeSidebarCollapsed(next);
+      }
+      return next;
+    });
+  };
+
+  const handleExpandSidebar = () => {
+    setSidebarCollapsed(false);
+    setEditorRevealKey((k) => k + 1);
+    if (isDesktopViewport) {
+      writeSidebarCollapsed(false);
+    }
+  };
+
+  const queueUndo = (label: string, previousData: Data) => {
+    undoIdRef.current += 1;
+    setUndoSnapshot({
+      id: undoIdRef.current,
+      label,
+      previousData,
+      previousFilter: filter,
+    });
+  };
 
   if (!data) {
     return (
-      <div className="app-shell">
+      <div className="app-shell px-4 sm:px-6 lg:px-10">
         <main className="loading" aria-busy="true">
           正在打開轉個念…
         </main>
@@ -130,6 +268,15 @@ export default function Home() {
     setBulk("");
     setSingle("");
     setTag("");
+  };
+
+  const handleUndo = () => {
+    if (!undoSnapshot) return;
+    setData(undoSnapshot.previousData);
+    setFilter(undoSnapshot.previousFilter);
+    clearResult();
+    setUndoSnapshot(null);
+    setMessage("已復原剛才的操作。");
   };
 
   const handleSelectWheel = (id: string) => {
@@ -160,13 +307,16 @@ export default function Home() {
   };
 
   const handleDeleteWheelConfirmed = () => {
+    const deletedName = wheel?.name || "轉盤";
+    const snapshot = data;
     const next = deleteActiveWheel(data);
     setData(next);
     if (filter && !getAllTags(next).includes(filter)) {
       setFilter("");
     }
     resetEditorTransient();
-    setMessage("已刪除轉盤。");
+    setMessage("");
+    queueUndo(`已刪除轉盤「${deletedName}」。`, snapshot);
   };
 
   const handleAddNames = (names: string[]): boolean => {
@@ -218,9 +368,11 @@ export default function Home() {
   };
 
   const handleDisableResult = (optionId: string, optionName: string) => {
+    const snapshot = data;
     clearResult();
-    setData((d) => (d ? toggleOptionEnabled(d, optionId, false) : d));
-    setMessage(`已暫時停用「${optionName}」，下次轉動不再抽中。`);
+    setData(toggleOptionEnabled(data, optionId, false));
+    setMessage("");
+    queueUndo(`已暫時停用「${optionName}」。`, snapshot);
   };
 
   const confirmDialogConfig =
@@ -228,7 +380,7 @@ export default function Home() {
       ? {
           open: true,
           title: `刪除「${pendingConfirm.wheelName}」？`,
-          description: "此操作無法復原，轉盤內的所有選項與標籤都將一併移除。",
+          description: "刪除後仍可於 6 秒內點選復原；若未復原，轉盤內的所有選項與標籤將一併移除。",
           confirmLabel: "確認刪除",
           tone: "danger" as const,
           onConfirm: () => {
@@ -258,48 +410,119 @@ export default function Home() {
           onConfirm: () => setPendingConfirm(null),
         };
 
+  const sharedSettingsProps: SettingsSharedProps = {
+    data,
+    wheel,
+    separated,
+    dedupe,
+    importMode,
+    pendingImport,
+    palette: DEFAULT_PALETTE,
+    effectStyle,
+    soundEnabled,
+    spinning,
+    showPaletteControls: false,
+    onPaletteChange: () => undefined,
+    onEffectStyleChange: handleEffectStyleChange,
+    onPreviewFx: handlePreviewFx,
+    onSoundEnabledChange: handleSoundEnabledChange,
+    onImportModeChange: setImportMode,
+    onPendingImportChange: setPendingImport,
+    onConfirmImport: handleConfirmImport,
+    onDurationChange: (duration) =>
+      setData((d) => (d ? setSpinDuration(d, duration) : d)),
+    onDownload: download,
+    onMessage: setMessage,
+  };
+
   return (
-    <div className="app-shell">
-      <header className="app-header">
+    <div className="app-shell mx-auto max-w-[1360px] px-3.5 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-7 lg:pb-12">
+      <header className="app-header flex items-center justify-between flex-wrap gap-3 sm:gap-4 pb-4 sm:pb-5 mb-5 sm:mb-7">
         <a href="#turntable-heading" className="skip-link visually-hidden">
           跳至主要轉盤
         </a>
-        <div className="brand-group">
-          <div className="brand-mark" aria-hidden="true">
-            念
-          </div>
+        <div className="brand-group flex items-center gap-3">
+          <BrandLogo />
           <div>
-            <a className="brand" href="/">
+            <a className="brand text-xl sm:text-2xl" href="/">
               轉個念<span>PickLoop</span>
             </a>
-            <p className="brand-subtitle">選不出來，就轉個念。</p>
+            <p className="brand-subtitle hidden sm:block">選不出來，就轉個念。</p>
           </div>
         </div>
-        <div className="header-controls">
+        <div className="header-controls flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            className="demo-toggle-btn"
+            className="header-pill-btn"
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="workspace-editor"
+            onClick={handleToggleSidebar}
+          >
+            <svg
+              className="btn-icon"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              <path d="M8 3.5v13" />
+            </svg>
+            <span className="lg:hidden">{sidebarCollapsed ? "編輯選項" : "收起編輯"}</span>
+            <span className="hidden lg:inline">{sidebarCollapsed ? "展開編輯欄" : "專注模式"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="header-pill-btn"
             aria-expanded={showDemo}
             onClick={() => setShowDemo((v) => !v)}
           >
             <span className="demo-dot" aria-hidden="true" />
-            {showDemo ? "收起操作示範" : "互動操作示範"}
+            <span className="hidden sm:inline">{showDemo ? "收起操作示範" : "互動操作示範"}</span>
+            <span className="sm:hidden">{showDemo ? "收起示範" : "示範"}</span>
           </button>
-          <span
-            className="save-status"
-            data-state={
-              saveState === "error"
-                ? "error"
-                : saveState === "saved"
-                ? "saved"
-                : "pending"
-            }
+
+          <button
+            type="button"
+            className="header-pill-btn header-settings-btn"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
           >
-            <span aria-hidden="true">
-              {saveState === "error" ? "⚠" : saveState === "saved" ? "✓" : "⟳"}
-            </span>
-            {saveStatus}
-          </span>
+            <svg
+              className="btn-icon"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="2.6" />
+              <path d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4" strokeLinecap="round" />
+            </svg>
+            <span>設定</span>
+          </button>
+
+          <button
+            type="button"
+            className="header-pill-btn theme-toggle-btn"
+            aria-label={colorScheme === "light" ? "切換至深色模式" : "切換至淺色模式"}
+            aria-pressed={colorScheme === "dark"}
+            onClick={handleToggleColorScheme}
+          >
+            {colorScheme === "light" ? (
+              <svg className="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                <circle cx="10" cy="10" r="3.5" />
+                <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg className="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                <path d="M15.6 12.8A6.5 6.5 0 0 1 7.2 4.4a6.5 6.5 0 1 0 8.4 8.4Z" strokeLinejoin="round" />
+              </svg>
+            )}
+            <span className="hidden sm:inline">{colorScheme === "light" ? "淺色" : "深色"}</span>
+          </button>
         </div>
       </header>
 
@@ -313,6 +536,12 @@ export default function Home() {
             }
             onReplay={() => setDemoRun((n) => n + 1)}
           />
+        )}
+
+        {saveState === "error" && !storageBlocked && (
+          <div className="notice" role="alert">
+            <span>⚠ {saveStatus}</span>
+          </div>
         )}
 
         {storageBlocked && (
@@ -356,113 +585,122 @@ export default function Home() {
           </div>
         )}
 
-        <div className="workspace">
-          <fieldset className="editor" disabled={spinning}>
-            <WheelSidebar
-              wheels={data.wheels}
-              activeId={data.activeId}
-              tags={tags}
-              filter={filter}
-              onFilterChange={setFilter}
-              onSelectWheel={handleSelectWheel}
-              onAddWheel={handleAddWheel}
-            />
-
-            {wheel && (
-              <WheelEditor
-                wheel={wheel}
-                single={single}
-                bulk={bulk}
-                separated={separated}
-                dedupe={dedupe}
-                tag={tag}
-                searchQuery={searchQuery}
-                page={page}
-                onSingleChange={setSingle}
-                onBulkChange={setBulk}
-                onSeparatedChange={setSeparated}
-                onDedupeChange={setDedupe}
-                onTagChange={setTag}
-                onSearchQueryChange={setSearchQuery}
-                onPageChange={setPage}
-                onDuplicateWheel={handleDuplicateWheel}
-                onRequestDeleteWheel={() =>
-                  setPendingConfirm({
-                    kind: "delete-wheel",
-                    wheelName: wheel.name,
-                  })
-                }
-                onRenameWheel={(name, normalize) => {
-                  clearResult();
-                  setData((d) =>
-                    d ? renameActiveWheel(d, name, normalize) : d
-                  );
-                }}
-                onAddTag={(newTag) => {
-                  clearResult();
-                  setData((d) => (d ? addTagToActiveWheel(d, newTag) : d));
-                }}
-                onRemoveTag={(oldTag) => {
-                  clearResult();
-                  const next = removeTagFromActiveWheel(data, oldTag);
-                  setData(next);
-                  if (filter === oldTag && !getAllTags(next).includes(oldTag)) {
-                    setFilter("");
-                  }
-                }}
-                onAddNames={handleAddNames}
-                onSetAllEnabled={(nextEnabled) => {
-                  clearResult();
-                  setData((d) =>
-                    d ? setAllOptionsEnabled(d, nextEnabled) : d
-                  );
-                }}
-                onToggleOption={(optionId) => {
-                  clearResult();
-                  setData((d) => (d ? toggleOptionEnabled(d, optionId) : d));
-                }}
-                onRenameOption={(optionId, name, normalize) => {
-                  clearResult();
-                  setData((d) =>
-                    d ? renameOption(d, optionId, name, normalize) : d
-                  );
-                }}
-                onDeleteOption={(optionId, remainingFilteredCount) => {
-                  clearResult();
-                  setData((d) => (d ? deleteOption(d, optionId) : d));
-                  if (page > 0 && remainingFilteredCount <= page * 50) {
-                    setPage(page - 1);
-                  }
-                }}
+        <div
+          className="workspace grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] gap-5 lg:gap-7 items-start"
+          data-sidebar-collapsed={sidebarCollapsed || undefined}
+        >
+          <div
+            id="workspace-editor"
+            key={editorRevealKey}
+            className={`editor-pane ${!sidebarCollapsed && editorRevealKey > 0 ? "reveal-ltr" : ""}`}
+            inert={sidebarCollapsed || undefined}
+            aria-hidden={sidebarCollapsed || undefined}
+          >
+            <fieldset className="editor" disabled={spinning}>
+              <WheelSidebar
+                wheels={data.wheels}
+                activeId={data.activeId}
+                tags={tags}
+                filter={filter}
+                onFilterChange={setFilter}
+                onSelectWheel={handleSelectWheel}
+                onAddWheel={handleAddWheel}
               />
-            )}
 
-            <ImportExportPanel
-              data={data}
-              wheel={wheel}
-              separated={separated}
-              dedupe={dedupe}
-              importMode={importMode}
-              pendingImport={pendingImport}
-              onImportModeChange={setImportMode}
-              onPendingImportChange={setPendingImport}
-              onConfirmImport={handleConfirmImport}
-              onDurationChange={(duration) =>
-                setData((d) => (d ? setSpinDuration(d, duration) : d))
-              }
-              onDownload={download}
-              onMessage={setMessage}
-            />
-          </fieldset>
+              {wheel && (
+                <WheelEditor
+                  wheel={wheel}
+                  single={single}
+                  bulk={bulk}
+                  separated={separated}
+                  dedupe={dedupe}
+                  tag={tag}
+                  searchQuery={searchQuery}
+                  page={page}
+                  onSingleChange={setSingle}
+                  onBulkChange={setBulk}
+                  onSeparatedChange={setSeparated}
+                  onDedupeChange={setDedupe}
+                  onTagChange={setTag}
+                  onSearchQueryChange={setSearchQuery}
+                  onPageChange={setPage}
+                  onDuplicateWheel={handleDuplicateWheel}
+                  onRequestDeleteWheel={() =>
+                    setPendingConfirm({
+                      kind: "delete-wheel",
+                      wheelName: wheel.name,
+                    })
+                  }
+                  onRenameWheel={(name, normalize) => {
+                    clearResult();
+                    setData((d) =>
+                      d ? renameActiveWheel(d, name, normalize) : d
+                    );
+                  }}
+                  onAddTag={(newTag) => {
+                    clearResult();
+                    setData((d) => (d ? addTagToActiveWheel(d, newTag) : d));
+                  }}
+                  onRemoveTag={(oldTag) => {
+                    clearResult();
+                    const next = removeTagFromActiveWheel(data, oldTag);
+                    setData(next);
+                    if (filter === oldTag && !getAllTags(next).includes(oldTag)) {
+                      setFilter("");
+                    }
+                  }}
+                  onAddNames={handleAddNames}
+                  onSetAllEnabled={(nextEnabled) => {
+                    const snapshot = data;
+                    const total = wheel.options.length;
+                    clearResult();
+                    setData(setAllOptionsEnabled(data, nextEnabled));
+                    if (!nextEnabled && total > 0) {
+                      setMessage("");
+                      queueUndo(`已停用全部 ${total} 個選項。`, snapshot);
+                    }
+                  }}
+                  onToggleOption={(optionId) => {
+                    clearResult();
+                    setData((d) => (d ? toggleOptionEnabled(d, optionId) : d));
+                  }}
+                  onRenameOption={(optionId, name, normalize) => {
+                    clearResult();
+                    setData((d) =>
+                      d ? renameOption(d, optionId, name, normalize) : d
+                    );
+                  }}
+                  onDeleteOption={(optionId, remainingFilteredCount) => {
+                    const removed = wheel.options.find((o) => o.id === optionId);
+                    const snapshot = data;
+                    clearResult();
+                    setData(deleteOption(data, optionId));
+                    if (page > 0 && remainingFilteredCount <= page * 50) {
+                      setPage(page - 1);
+                    }
+                    if (removed) {
+                      setMessage("");
+                      queueUndo(`已刪除選項「${removed.name}」。`, snapshot);
+                    }
+                  }}
+                />
+              )}
+            </fieldset>
+          </div>
 
           <TurntableStage
             wheel={wheel}
             enabled={enabled}
             durationSeconds={data.settings.duration}
+            effectStyle={effectStyle}
+            soundEnabled={soundEnabled}
+            fxPreviewNonce={fxPreviewNonce}
             spinning={spinning}
             result={result}
             resultId={resultId}
-            shortcutBlocked={Boolean(pendingConfirm)}
+            shortcutBlocked={Boolean(pendingConfirm) || drawerOpen}
+            sidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={handleExpandSidebar}
             onSpinStart={handleSpinStart}
             onSpinFinish={handleSpinFinish}
             onSpinEnd={handleSpinEnd}
@@ -471,10 +709,23 @@ export default function Home() {
         </div>
       </main>
 
-      <footer>
+      <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-10 sm:mt-12 pt-5 sm:pt-6">
         <span>PickLoop · 轉個念</span>
-        <span>資料僅存於此瀏覽器，記得定期匯出備份。</span>
+        <span>資料僅存於本機瀏覽器，可於設定中匯出備份。</span>
       </footer>
+
+      <SettingsDrawer
+        {...sharedSettingsProps}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      />
+
+      <UndoToast
+        entry={undoSnapshot ? { id: undoSnapshot.id, label: undoSnapshot.label } : null}
+        suppressed={Boolean(pendingConfirm) || drawerOpen}
+        onUndo={handleUndo}
+        onDismiss={() => setUndoSnapshot(null)}
+      />
 
       <ConfirmDialog
         open={confirmDialogConfig.open}

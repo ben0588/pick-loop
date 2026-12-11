@@ -19,6 +19,7 @@ import {
   duplicateActiveWheel,
   getActiveWheel,
   getAllTags,
+  getSpinTurnsForDuration,
   parseImportContent,
   removeTagFromActiveWheel,
   renameActiveWheel,
@@ -183,4 +184,13 @@ test("轉盤旋轉幾何計算對齊目標扇區中心點且單調遞增", () =>
   const planLarge = computeSpinPlan(120, 0, 119, 6);
   assert.equal(planLarge.sliceCount, 60);
   assert.equal(planLarge.sectorIndex, 59);
+
+  // Longer spin durations scale turns monotonically and persist via setSpinDuration
+  const turns = [2, 4, 6, 8, 12].map(getSpinTurnsForDuration);
+  for (let i = 1; i < turns.length; i++) {
+    assert.ok(turns[i] > turns[i - 1], "較長秒數應對應更多完整圈數");
+  }
+  const base = initialData();
+  assert.equal(setSpinDuration(base, 8).settings.duration, 8);
+  assert.equal(setSpinDuration(base, 12).settings.duration, 12);
 });

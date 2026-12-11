@@ -1,12 +1,13 @@
 export type Option = { id: string; name: string; enabled: boolean };
 export type Wheel = { id: string; name: string; tags: string[]; options: Option[] };
-export type SpinDuration = 2 | 4 | 6;
+export type SpinDuration = 2 | 4 | 6 | 8 | 12;
 export type Data = { version: 1; wheels: Wheel[]; activeId: string; settings: { duration: number } };
 
 export const MAX_WHEELS = 200;
 export const MAX_OPTIONS = 5000;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
-export const VALID_DURATIONS: readonly SpinDuration[] = [2, 4, 6];
+export const VALID_DURATIONS: readonly SpinDuration[] = [2, 4, 6, 8, 12];
+export const DEFAULT_DURATION: SpinDuration = 6;
 export const DEFAULT_WHEEL_NAME = "未命名轉盤";
 export const DEFAULT_OPTION_NAME = "未命名選項";
 
@@ -32,7 +33,7 @@ export function initialData(): Data {
     "好好休息",
   ]);
   wheel.tags = ["週末"];
-  return { version: 1, wheels: [wheel], activeId: wheel.id, settings: { duration: 4 } };
+  return { version: 1, wheels: [wheel], activeId: wheel.id, settings: { duration: DEFAULT_DURATION } };
 }
 
 export function parseText(text: string, separated: boolean, dedupe: boolean): string[] {
@@ -97,7 +98,7 @@ export function validateData(value: unknown): Data {
     typeof value.settings.duration === "number" &&
     (VALID_DURATIONS as readonly number[]).includes(value.settings.duration)
       ? value.settings.duration
-      : 4;
+      : DEFAULT_DURATION;
   return {
     version: 1,
     wheels,

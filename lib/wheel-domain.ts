@@ -2,6 +2,7 @@ import {
   type Data,
   type Option,
   type Wheel,
+  DEFAULT_DURATION,
   DEFAULT_OPTION_NAME,
   DEFAULT_WHEEL_NAME,
   MAX_OPTIONS,
@@ -175,7 +176,9 @@ export function deleteOption(data: Data, optionId: string): Data {
 }
 
 export function setSpinDuration(data: Data, duration: number): Data {
-  const safeDuration = (VALID_DURATIONS as readonly number[]).includes(duration) ? duration : 4;
+  const safeDuration = (VALID_DURATIONS as readonly number[]).includes(duration)
+    ? duration
+    : DEFAULT_DURATION;
   return { ...data, settings: { duration: safeDuration } };
 }
 
@@ -279,6 +282,14 @@ export function serializeWheelBackup(data: Data, wheel: Wheel): string {
 
 export function serializeOptionsTxt(wheel: Wheel): string {
   return wheel.options.map((o) => o.name).join("\n");
+}
+
+export function getSpinTurnsForDuration(durationSeconds: number): number {
+  if (durationSeconds <= 2) return 5;
+  if (durationSeconds <= 4) return 9;
+  if (durationSeconds <= 6) return 13;
+  if (durationSeconds <= 8) return 17;
+  return 24;
 }
 
 export function computeSpinPlan(
