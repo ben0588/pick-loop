@@ -1,6 +1,6 @@
 # Rehearsal: PickLoopDemo
 Gold: `hero-demo` & `static-card` (kept pinned bottom-bleed framing, one consistent gutter, satellite card straddling the sidebar margin, and `Row`/`Bar` restraint; updated to PickLoop's Washi palette, modern logo mark, clickable center "念" hub trigger, and clean bezel turntable)
-Beats: 1. Type `"河濱騎單車"` into `Field` … 2. Click `"新增"` (`Collapse` opens new `Row` and adds slice) … 3. Click center `"念"` hub (`hub-btn` presses & spins wheel `1485deg`, halo illuminates, button transitions via `States`) … payoff (satellite result card arrives with `"河濱騎單車"` + `"星火盛典"` badge), loop ~7.9s
+Beats: 1. Type `"河濱騎單車"` into `Field` … 2. Click `"新增"` (`Collapse` opens new `Row` and adds slice) … 3. Click center `"念"` hub (`hub-btn` presses & spins wheel `1485deg`, halo illuminates, button transitions via `States`) … payoff (satellite result card arrives with `"河濱騎單車"` + `"煙火狂想 · 6s"` badge), loop ~7.9s
 Captured: widths `720` (wide) and `358` (compact below 620), light & dark themes, reduced-motion `poster`
 Gate: verified seam parity (`checkSeam` state & cursor rest match `INITIAL` / `REST`)
 Film:

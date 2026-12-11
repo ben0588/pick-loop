@@ -37,7 +37,7 @@ export const SETTINGS_LAYOUT_STORAGE_KEY = "pickloop:settings-layout";
 
 export const DEFAULT_COLOR_SCHEME: ColorSchemePreference = "light";
 export const DEFAULT_PALETTE: PaletteId = "washi";
-export const DEFAULT_EFFECT_STYLE: EffectStyleId = "celebration";
+export const DEFAULT_EFFECT_STYLE: EffectStyleId = "firework";
 export const DEFAULT_SETTINGS_LAYOUT: SettingsLayoutId = "floating";
 
 export const PALETTE_PRESETS: readonly PalettePreset[] = [
@@ -85,6 +85,12 @@ export const PALETTE_PRESETS: readonly PalettePreset[] = [
 
 export const EFFECT_STYLE_PRESETS: readonly EffectStylePreset[] = [
   {
+    id: "firework",
+    name: "煙火狂想",
+    badge: "預設推薦",
+    description: "三段式高空煙火連發、拖尾火花與舞台衝擊光波",
+  },
+  {
     id: "celebration",
     name: "星火盛典",
     badge: "經典華麗",
@@ -95,12 +101,6 @@ export const EFFECT_STYLE_PRESETS: readonly EffectStylePreset[] = [
     name: "極光星瀑",
     badge: "流光夢幻",
     description: "環形極光流線、上升星芒光球與柔亮星塵餘韻",
-  },
-  {
-    id: "firework",
-    name: "煙火狂想",
-    badge: "綻放震撼",
-    description: "三段式高空煙火連發、拖尾火花與舞台衝擊光波",
   },
   {
     id: "minimal",

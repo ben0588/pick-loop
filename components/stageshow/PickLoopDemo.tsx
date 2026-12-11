@@ -323,7 +323,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                 <Roll variant="fade">{s.resultOpen ? "河濱騎單車" : "等待轉動"}</Roll>
               </div>
               <div className="pl-demo__sat-meta">
-                <Badge tone="accent">星火盛典</Badge>
+                <Badge tone="accent">煙火狂想 · 6s</Badge>
                 <Badge tone="success">1 / 6 等機率</Badge>
               </div>
             </div>

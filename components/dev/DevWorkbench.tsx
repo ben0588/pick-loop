@@ -294,7 +294,7 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
   }, [openSheet]);
 
   const activeFxName =
-    EFFECT_STYLE_PRESETS.find((e) => e.id === props.effectStyle)?.name ?? "星火盛典";
+    EFFECT_STYLE_PRESETS.find((e) => e.id === props.effectStyle)?.name ?? "煙火狂想";
 
   return (
     <div ref={barRef} className="floating-dock-anchor" aria-label="快捷設定工作列">

@@ -124,7 +124,8 @@ test("側欄收合（專注模式）偏好讀寫與儲存空間異常保護", ()
 
 test("特效風格、音效開關與設定樣式偏好讀寫正確且具備安全回退", () => {
   const mem = createMemoryStorage();
-  assert.equal(readEffectStylePreference(mem), DEFAULT_EFFECT_STYLE);
+  assert.equal(DEFAULT_EFFECT_STYLE, "firework");
+  assert.equal(readEffectStylePreference(mem), "firework");
   assert.equal(EFFECT_STYLE_PRESETS.length, 4);
 
   for (const preset of EFFECT_STYLE_PRESETS) {
