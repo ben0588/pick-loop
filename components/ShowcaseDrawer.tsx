@@ -2,15 +2,44 @@
 
 import dynamic from "next/dynamic";
 
+function ShowcaseSkeleton() {
+  return (
+    <div
+      className="showcase-skeleton skeleton"
+      aria-busy="true"
+      aria-hidden="true"
+      inert
+    >
+      <div className="showcase-skeleton-window">
+        <div className="showcase-skeleton-bar" />
+        <div className="showcase-skeleton-body">
+          <div className="showcase-skeleton-side hidden sm:flex">
+            <span className="sk-block sk-h-sm sk-w-60" />
+            <span className="sk-block sk-h-md sk-w-full" />
+            <span className="sk-block sk-h-md sk-w-80" />
+            <span className="sk-block sk-h-md sk-w-70" />
+          </div>
+          <div className="showcase-skeleton-list">
+            <span className="sk-block sk-h-lg sk-w-full" />
+            <span className="sk-block sk-h-md sk-w-90" />
+            <span className="sk-block sk-h-md sk-w-80" />
+            <span className="sk-block sk-h-md sk-w-70" />
+          </div>
+          <div className="showcase-skeleton-wheel-col">
+            <span className="sk-block showcase-skeleton-circle" />
+            <span className="sk-block sk-h-lg sk-w-80 sk-pill" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const PickLoopDemo = dynamic(
   () => import("./stageshow/PickLoopDemo").then((mod) => mod.PickLoopDemo),
   {
     ssr: false,
-    loading: () => (
-      <div className="showcase-loading" role="status">
-        正在載入互動操作示範…
-      </div>
-    ),
+    loading: () => <ShowcaseSkeleton />,
   }
 );
 
@@ -31,8 +60,6 @@ export function ShowcaseDrawer({
   onToggleTheme,
   onReplay,
 }: ShowcaseDrawerProps) {
-  if (!mounted) return null;
-
   return (
     <div
       className="collapsible-curtain showcase-curtain"
@@ -63,7 +90,7 @@ export function ShowcaseDrawer({
             </div>
           </div>
           <div className="showcase-stage-wrap">
-            <PickLoopDemo key={`${runKey}-${theme}`} theme={theme} />
+            {mounted ? <PickLoopDemo key={`${runKey}-${theme}`} theme={theme} /> : <ShowcaseSkeleton />}
           </div>
         </section>
       </div>

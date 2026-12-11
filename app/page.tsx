@@ -14,7 +14,7 @@ import { UndoToast } from "../components/UndoToast";
 import { WheelEditor } from "../components/WheelEditor";
 import { WheelSidebar } from "../components/WheelSidebar";
 import { type Data, type Option, makeWheel } from "../lib/data";
-import { SEO_FAQ_ITEMS, SITE_DESCRIPTION } from "../lib/seo";
+import { SEO_FAQ_ITEMS } from "../lib/seo";
 import {
   COLOR_SCHEME_STORAGE_KEY,
   DEFAULT_COLOR_SCHEME,
@@ -71,10 +71,32 @@ import {
 // so DevWorkbench is 100% tree-shaken out of production builds when unset.
 const IS_DEV_TOOLS_ENABLED = process.env.NEXT_PUBLIC_DEV_TOOLS === "1";
 
+function DevBarSkeleton() {
+  return (
+    <div
+      className="style-switcher-bar skeleton dev-bar-skeleton"
+      aria-busy="true"
+      aria-hidden="true"
+      inert
+    >
+      <div className="style-switcher-head">
+        <span className="sk-block sk-h-sm sk-w-28" />
+        <div className="flex gap-1.5 flex-1">
+          <span className="sk-block sk-h-lg sk-w-24" />
+          <span className="sk-block sk-h-lg sk-w-24" />
+          <span className="sk-block sk-h-lg sk-w-24" />
+        </div>
+      </div>
+      <span className="sk-block sk-h-sm sk-w-60" />
+    </div>
+  );
+}
+
 const DevPaletteTabBar =
   process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteTabBar), {
         ssr: false,
+        loading: () => <DevBarSkeleton />,
       })
     : null;
 
@@ -82,7 +104,7 @@ const DevStyleSwitcherBar =
   process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(
         () => import("../components/dev/DevWorkbench").then((m) => m.DevStyleSwitcherBar),
-        { ssr: false }
+        { ssr: false, loading: () => <DevBarSkeleton /> }
       )
     : null;
 
@@ -169,7 +191,10 @@ export default function Home() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fxPreviewNonce, setFxPreviewNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarReady, setSidebarReady] = useState(false);
+  const [motionReady, setMotionReady] = useState(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState(true);
+  const [loadingStatusText, setLoadingStatusText] = useState("");
 
   // Stageshow interactive demo controls (lazy-mounted once opened so close animates smoothly)
   const [showDemo, setShowDemo] = useState(false);
@@ -184,12 +209,23 @@ export default function Home() {
 
   const {
     data,
+    hydrated,
     setData,
     saveStatus,
     saveState,
     storageBlocked,
     unblockStorage,
   } = usePickLoopStorage(handleRecoveryWarning);
+
+  // Pre-mounted status region announces loading only if hydration takes noticeable time
+  useEffect(() => {
+    if (hydrated) {
+      setLoadingStatusText("");
+      return;
+    }
+    const timer = window.setTimeout(() => setLoadingStatusText("正在載入轉盤資料…"), 120);
+    return () => window.clearTimeout(timer);
+  }, [hydrated]);
 
   // Load persisted UI preferences & keep cross-tab changes in sync (no OS theme detection)
   useEffect(() => {
@@ -203,6 +239,7 @@ export default function Home() {
       ? readSettingsLayoutPreference()
       : "drawer";
     const desktopMql = window.matchMedia("(min-width: 1024px)");
+    const initialCollapsed = desktopMql.matches ? readSidebarCollapsed() : true;
 
     setColorScheme(initialScheme);
     setPalette(initialPalette);
@@ -210,9 +247,17 @@ export default function Home() {
     setSoundEnabled(initialSoundEnabled);
     setSettingsLayout(initialLayout);
     setIsDesktopViewport(desktopMql.matches);
-    setSidebarCollapsed(desktopMql.matches ? readSidebarCollapsed() : true);
+    setSidebarCollapsed(initialCollapsed);
+    setSidebarReady(true);
+    delete document.documentElement.dataset.sidebarCollapsed;
     applyColorSchemeToDocument(initialScheme);
     applyPaletteToDocument(initialPalette);
+
+    // Enable symmetrical collapse transitions only after initial paint settles (zero load flash)
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setMotionReady(true));
+    });
 
     const onDesktopChange = (event: MediaQueryListEvent) => {
       setIsDesktopViewport(event.matches);
@@ -252,6 +297,8 @@ export default function Home() {
     desktopMql.addEventListener("change", onDesktopChange);
     window.addEventListener("storage", onStorage);
     return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
       desktopMql.removeEventListener("change", onDesktopChange);
       window.removeEventListener("storage", onStorage);
     };
@@ -341,40 +388,6 @@ export default function Home() {
       previousFilter: filter,
     });
   };
-
-  if (!data) {
-    return (
-      <div className="app-shell mx-auto max-w-[1440px] px-3.5 pt-3 pb-8 sm:px-6 sm:pt-4 lg:px-8">
-        <header className="app-header flex items-center justify-between pb-3 mb-4">
-          <div className="brand-group flex items-center gap-3">
-            <BrandLogo />
-            <div>
-              <a className="brand text-xl sm:text-[22px]" href="/">
-                轉個念<span>PickLoop</span>
-              </a>
-              <p className="brand-subtitle">選不出來，就轉個念。</p>
-            </div>
-          </div>
-        </header>
-        <main className="loading" aria-busy="true">
-          <h1>轉個念 · PickLoop 線上隨機轉盤</h1>
-          <p className="mt-2">{SITE_DESCRIPTION}</p>
-          <p className="mt-4">正在打開你的轉盤工作區…</p>
-        </main>
-        <section className="seo-faq-shell" aria-label="常見問題與使用說明">
-          <h2>常見問題與使用說明</h2>
-          <dl className="seo-faq-list">
-            {SEO_FAQ_ITEMS.map((item) => (
-              <div key={item.question} className="seo-faq-item">
-                <dt>{item.question}</dt>
-                <dd>{item.answer}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </div>
-    );
-  }
 
   const wheel = getActiveWheel(data);
   const enabled = wheel?.options.filter((o) => o.enabled) ?? [];
@@ -568,7 +581,11 @@ export default function Home() {
     <div
       className="app-shell mx-auto max-w-[1440px] px-3.5 pt-3 pb-8 sm:px-6 sm:pt-4 lg:px-8 lg:pt-4 lg:pb-8"
       data-settings-layout={effectiveLayout}
+      data-motion-ready={motionReady || undefined}
     >
+      <p className="sr-only-live" role="status">
+        {loadingStatusText}
+      </p>
       <header className="app-header flex items-center justify-between flex-wrap gap-3 pb-3 sm:pb-3.5 mb-4">
         <a href="#turntable-heading" className="skip-link visually-hidden">
           跳至主要轉盤
@@ -741,8 +758,11 @@ export default function Home() {
         )}
 
         <div
-          className="workspace grid grid-cols-1 lg:grid-cols-[316px_minmax(0,1fr)] gap-4 lg:gap-6 items-start"
+          className="workspace skeleton grid grid-cols-1 lg:grid-cols-[316px_minmax(0,1fr)] gap-4 lg:gap-6 items-start"
           data-sidebar-collapsed={sidebarCollapsed || undefined}
+          data-sidebar-ready={sidebarReady || undefined}
+          aria-busy={!hydrated || undefined}
+          inert={!hydrated || undefined}
         >
           <div
             id="workspace-editor"

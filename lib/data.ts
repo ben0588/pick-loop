@@ -36,6 +36,32 @@ export function initialData(): Data {
   return { version: 1, wheels: [wheel], activeId: wheel.id, settings: { duration: DEFAULT_DURATION } };
 }
 
+/**
+ * Deterministic SSR placeholder dataset with stable IDs (zero hydration mismatch)
+ * rendered under `aria-busy="true"` skeleton styling until localStorage hydrates.
+ */
+export function ssrPlaceholderData(): Data {
+  const wheel: Wheel = {
+    id: "ssr-wheel-default",
+    name: "今天想做什麼？",
+    tags: ["週末"],
+    options: [
+      { id: "ssr-opt-1", name: "散步走走", enabled: true },
+      { id: "ssr-opt-2", name: "看一部電影", enabled: true },
+      { id: "ssr-opt-3", name: "讀幾頁書", enabled: true },
+      { id: "ssr-opt-4", name: "找朋友聊天", enabled: true },
+      { id: "ssr-opt-5", name: "試一道新料理", enabled: true },
+      { id: "ssr-opt-6", name: "好好休息", enabled: true },
+    ],
+  };
+  return {
+    version: 1,
+    wheels: [wheel],
+    activeId: wheel.id,
+    settings: { duration: DEFAULT_DURATION },
+  };
+}
+
 export function parseText(text: string, separated: boolean, dedupe: boolean): string[] {
   const names = text
     .split(separated ? /[\r\n,，、\t]+/ : /[\r\n]+/)

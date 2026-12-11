@@ -738,6 +738,9 @@ h3:not(:where(.ss-stage *)) {
 .collapsible-curtain {
   display: grid;
   grid-template-rows: 1fr;
+}
+
+.app-shell[data-motion-ready="true"] .collapsible-curtain {
   transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -750,13 +753,18 @@ h3:not(:where(.ss-stage *)) {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+  visibility: visible;
   opacity: 1;
   transform: translateX(0);
   clip-path: inset(-10px -10px -10px -10px round 16px);
+}
+
+.app-shell[data-motion-ready="true"] .collapsible-curtain-inner {
   transition:
     clip-path 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s ease;
+    opacity 0.28s ease,
+    visibility 0.38s step-start;
 }
 
 .collapsible-curtain[data-open="true"] > .collapsible-curtain-inner {
@@ -764,9 +772,18 @@ h3:not(:where(.ss-stage *)) {
 }
 
 .collapsible-curtain[data-open="false"] > .collapsible-curtain-inner {
+  visibility: hidden;
   opacity: 0;
   transform: translateX(-20px);
   clip-path: inset(-10px 100% -10px -10px round 16px);
+}
+
+.app-shell[data-motion-ready="true"] .collapsible-curtain[data-open="false"] > .collapsible-curtain-inner {
+  transition:
+    clip-path 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    visibility 0.38s step-end;
 }
 
 .floating-sheet-curtain {
@@ -822,6 +839,9 @@ h3:not(:where(.ss-stage *)) {
   min-width: 0;
   display: grid;
   grid-template-rows: 1fr;
+}
+
+.app-shell[data-motion-ready="true"] .editor-pane {
   transition:
     grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1),
     margin 0.4s ease;
@@ -830,20 +850,252 @@ h3:not(:where(.ss-stage *)) {
 .editor-pane-inner {
   min-width: 0;
   min-height: 0;
+  visibility: visible;
   opacity: 1;
   transform: translateX(0);
   clip-path: inset(-10px -10px -10px -10px round 16px);
+}
+
+.app-shell[data-motion-ready="true"] .editor-pane-inner {
   transition:
     clip-path 0.4s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease;
+    opacity 0.3s ease,
+    visibility 0.4s step-start;
 }
 
 @media (min-width: 1024px) {
-  .workspace {
+  .app-shell[data-motion-ready="true"] .workspace {
     transition:
       grid-template-columns 0.4s cubic-bezier(0.22, 1, 0.36, 1),
       gap 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* ==========================================================================
+   In-Place Semantic Skeleton Loading (Zero CLS, oklab tones, synced shimmer)
+   Follows modern-web-guidance `skeleton`: style real elements via aria-busy.
+   ========================================================================== */
+
+.skeleton[aria-busy="true"] {
+  --skeleton-tone: color-mix(in oklab, var(--surface) 88%, var(--ink));
+  --skeleton-highlight: color-mix(in oklab, var(--surface) 96%, var(--ink));
+}
+
+.skeleton[aria-busy="true"] :is(
+  h1,
+  h2,
+  .stage-title p,
+  .eyebrow,
+  .count-pill,
+  .wheel-hint,
+  .kbd-hint,
+  .result-readout span,
+  .result-readout strong,
+  .sk-block
+) {
+  color: transparent !important;
+  background-color: var(--skeleton-tone);
+  border-color: transparent !important;
+  border-radius: 6px;
+  user-select: none;
+  box-shadow: none;
+}
+
+.skeleton[aria-busy="true"] :is(
+  button,
+  input:not([type="checkbox"]),
+  .wheel-item,
+  .option input,
+  .spin-button
+) {
+  color: transparent !important;
+  background-color: var(--skeleton-tone) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  caret-color: transparent;
+  box-shadow: none !important;
+  user-select: none;
+}
+
+.skeleton[aria-busy="true"] :is(button > *, .wheel-item > *, .kbd-hint > *, .disc svg, .pointer) {
+  visibility: hidden;
+}
+
+.skeleton[aria-busy="true"] input::placeholder {
+  color: transparent;
+}
+
+.skeleton[aria-busy="true"] .disc {
+  background-color: var(--skeleton-tone);
+}
+
+.skeleton[aria-busy="true"] .result {
+  border-color: transparent;
+  background-color: var(--surface-muted);
+}
+
+.skeleton[aria-busy="true"] .sk-block {
+  display: block;
+}
+
+.sk-h-sm {
+  height: 14px;
+}
+
+.sk-h-md {
+  height: 22px;
+}
+
+.sk-h-lg {
+  height: 36px;
+}
+
+.sk-w-24 {
+  width: 84px;
+}
+
+.sk-w-28 {
+  width: 96px;
+}
+
+.sk-w-60 {
+  width: 60%;
+}
+
+.sk-w-70 {
+  width: 70%;
+}
+
+.sk-w-80 {
+  width: 80%;
+}
+
+.sk-w-90 {
+  width: 90%;
+}
+
+.sk-w-full {
+  width: 100%;
+}
+
+.sk-pill {
+  border-radius: var(--radius-pill) !important;
+}
+
+/* Pixel-matched Stageshow Demo Skeleton (720x336 wide / 358x368 compact) */
+.showcase-skeleton {
+  width: min(100%, 720px);
+  height: 336px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface-muted);
+  display: flex;
+}
+
+.showcase-skeleton-window {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 34px 1fr;
+}
+
+.showcase-skeleton-bar {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+
+.showcase-skeleton-body {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 200px;
+  height: 100%;
+}
+
+.showcase-skeleton-side,
+.showcase-skeleton-list,
+.showcase-skeleton-wheel-col {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.showcase-skeleton-side,
+.showcase-skeleton-list {
+  border-right: 1px solid var(--line);
+}
+
+.showcase-skeleton-wheel-col {
+  align-items: center;
+  justify-content: center;
+}
+
+.showcase-skeleton-circle {
+  width: 136px;
+  height: 136px;
+  border-radius: 50% !important;
+}
+
+@media (max-width: 619px) {
+  .showcase-skeleton {
+    height: 368px;
+    padding: 14px;
+  }
+
+  .showcase-skeleton-body {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
+
+  .showcase-skeleton-circle {
+    width: 102px;
+    height: 102px;
+  }
+}
+
+.dev-bar-skeleton {
+  min-height: 76px;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton[aria-busy="true"] :is(
+    h1,
+    h2,
+    .stage-title p,
+    .eyebrow,
+    .count-pill,
+    .wheel-hint,
+    .kbd-hint,
+    .result-readout span,
+    .result-readout strong,
+    button,
+    input:not([type="checkbox"]),
+    .wheel-item,
+    .disc,
+    .sk-block
+  ) {
+    background-image: linear-gradient(
+      110deg,
+      transparent 25%,
+      var(--skeleton-highlight) 50%,
+      transparent 75%
+    ) !important;
+    background-size: 200% 100%;
+    background-attachment: fixed;
+    animation: skeleton-shimmer 1.7s linear infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
   }
 }
 
@@ -3404,30 +3656,44 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
 }
 } /* end @layer components */
 
-/* Symmetrical collapse state overrides Tailwind lg:grid-cols utility cleanly */
-.workspace[data-sidebar-collapsed="true"] {
+/* Symmetrical collapse state + Pre-paint zero-flash initial collapse */
+.workspace[data-sidebar-collapsed="true"],
+:root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) {
   row-gap: 0px;
 }
 
-.workspace[data-sidebar-collapsed="true"] .editor-pane {
+.workspace[data-sidebar-collapsed="true"] .editor-pane,
+:root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .editor-pane {
   grid-template-rows: 0fr;
   pointer-events: none;
 }
 
-.workspace[data-sidebar-collapsed="true"] .editor-pane-inner {
+.workspace[data-sidebar-collapsed="true"] .editor-pane-inner,
+:root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .editor-pane-inner {
   overflow: hidden;
+  visibility: hidden;
   opacity: 0;
   transform: translateX(-22px);
   clip-path: inset(-10px 100% -10px -10px round 16px);
 }
 
+.app-shell[data-motion-ready="true"] .workspace[data-sidebar-collapsed="true"] .editor-pane-inner {
+  transition:
+    clip-path 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    visibility 0.4s step-end;
+}
+
 @media (min-width: 1024px) {
-  .workspace[data-sidebar-collapsed="true"] {
+  .workspace[data-sidebar-collapsed="true"],
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) {
     grid-template-columns: 0px minmax(0, 1fr);
     gap: 0px;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage {
+  .workspace[data-sidebar-collapsed="true"] .stage,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage {
     width: 100%;
     max-width: 1060px;
     margin-inline: auto;
@@ -3435,7 +3701,8 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
     text-align: left;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-layout {
+  .workspace[data-sidebar-collapsed="true"] .stage-layout,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-layout {
     grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
     grid-template-rows: auto auto;
     grid-template-areas:
@@ -3449,27 +3716,32 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
     min-height: min(600px, calc(100dvh - 150px));
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-title {
+  .workspace[data-sidebar-collapsed="true"] .stage-title,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-title {
     align-self: end;
     max-width: none;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-topbar {
+  .workspace[data-sidebar-collapsed="true"] .stage-topbar,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-topbar {
     justify-content: flex-start;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col {
     align-self: start;
     align-items: stretch;
     max-width: none;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .wheel-wrap {
+  .workspace[data-sidebar-collapsed="true"] .wheel-wrap,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .wheel-wrap {
     width: min(100%, 560px, max(340px, calc(100dvh - 165px)));
     margin: 0 auto;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .result {
     margin: 0;
     width: 100%;
     max-width: none;
@@ -3477,24 +3749,29 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
     text-align: left;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-readout {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-readout,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .result-readout {
     align-items: flex-start;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-actions {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .result-actions,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .result-actions {
     justify-content: flex-start;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-actions {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-actions,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .spin-actions {
     align-items: stretch;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-button {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .spin-button,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .spin-button {
     width: 100%;
     min-width: 0;
   }
 
-  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .wheel-hint {
+  .workspace[data-sidebar-collapsed="true"] .stage-controls-col .wheel-hint,
+  :root[data-sidebar-collapsed="1"] .workspace:not([data-sidebar-ready="true"]) .stage-controls-col .wheel-hint {
     margin: 0;
     min-height: 0;
     max-width: none;
@@ -3560,6 +3837,31 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
   .palette-swatch-dot,
   .floating-swatch-core,
   .header-palette-dot {
+    forced-color-adjust: none;
+  }
+
+  /* Skeleton forced-colors: opt only placeholders out so card borders stay visible */
+  .skeleton[aria-busy="true"] {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+
+  .skeleton[aria-busy="true"] :is(
+    h1,
+    h2,
+    .stage-title p,
+    .eyebrow,
+    .count-pill,
+    .wheel-hint,
+    .kbd-hint,
+    .result-readout span,
+    .result-readout strong,
+    button,
+    input:not([type="checkbox"]),
+    .wheel-item,
+    .disc,
+    .sk-block
+  ) {
     forced-color-adjust: none;
   }
 }

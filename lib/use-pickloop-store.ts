@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type Data, initialData } from "./data";
+import { type Data, initialData, ssrPlaceholderData } from "./data";
 import { readData, writeData } from "./storage";
 
 export type SaveState = "loading" | "pending" | "saved" | "error";
 
 export type PickLoopStorageState = {
-  data: Data | null;
-  setData: React.Dispatch<React.SetStateAction<Data | null>>;
+  data: Data;
+  hydrated: boolean;
+  setData: React.Dispatch<React.SetStateAction<Data>>;
   saveStatus: string;
   saveState: SaveState;
   storageBlocked: boolean;
@@ -16,40 +17,49 @@ export type PickLoopStorageState = {
 };
 
 export function usePickLoopStorage(onRecoveryWarning: (message: string) => void): PickLoopStorageState {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data>(() => ssrPlaceholderData());
+  const [hydrated, setHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState("正在讀取…");
   const [saveState, setSaveState] = useState<SaveState>("loading");
   const [storageBlocked, setStorageBlocked] = useState(false);
 
-  const latestData = useRef<Data | null>(null);
+  const latestData = useRef<Data>(data);
+  const hydratedRef = useRef(false);
   const warningRef = useRef(onRecoveryWarning);
   warningRef.current = onRecoveryWarning;
 
   useEffect(() => {
     try {
-      setData(readData() ?? initialData());
+      const loaded = readData() ?? initialData();
+      setData(loaded);
+      latestData.current = loaded;
       setSaveStatus("已儲存在此瀏覽器");
       setSaveState("saved");
     } catch {
-      setData(initialData());
+      const fallback = initialData();
+      setData(fallback);
+      latestData.current = fallback;
       setStorageBlocked(true);
       setSaveStatus("儲存資料無法讀取");
       setSaveState("error");
       warningRef.current(
         "無法讀取舊資料，暫停自動儲存以保留原始內容。請先下載原始資料備份，再選擇啟用儲存。"
       );
+    } finally {
+      hydratedRef.current = true;
+      setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
     latestData.current = data;
-    if (!data || storageBlocked) return;
+    if (!hydratedRef.current || storageBlocked) return;
 
     setSaveStatus("等待儲存…");
     setSaveState("pending");
 
     const persist = () => {
-      if (!latestData.current) return;
+      if (!hydratedRef.current) return;
       try {
         writeData(latestData.current);
         setSaveStatus("已儲存在此瀏覽器");
@@ -73,10 +83,11 @@ export function usePickLoopStorage(onRecoveryWarning: (message: string) => void)
       window.removeEventListener("pagehide", persist);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [data, storageBlocked]);
+  }, [data, hydrated, storageBlocked]);
 
   return {
     data,
+    hydrated,
     setData,
     saveStatus,
     saveState,
