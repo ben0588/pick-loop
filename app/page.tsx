@@ -14,6 +14,7 @@ import { UndoToast } from "../components/UndoToast";
 import { WheelEditor } from "../components/WheelEditor";
 import { WheelSidebar } from "../components/WheelSidebar";
 import { type Data, type Option, makeWheel } from "../lib/data";
+import { SEO_FAQ_ITEMS, SITE_DESCRIPTION } from "../lib/seo";
 import {
   COLOR_SCHEME_STORAGE_KEY,
   DEFAULT_COLOR_SCHEME,
@@ -168,13 +169,14 @@ export default function Home() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fxPreviewNonce, setFxPreviewNonce] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [editorRevealKey, setEditorRevealKey] = useState(0);
   const [isDesktopViewport, setIsDesktopViewport] = useState(true);
 
-  // Stageshow interactive demo controls
+  // Stageshow interactive demo controls (lazy-mounted once opened so close animates smoothly)
   const [showDemo, setShowDemo] = useState(false);
+  const [demoMounted, setDemoMounted] = useState(false);
   const [demoRun, setDemoRun] = useState(0);
   const [demoThemeOverride, setDemoThemeOverride] = useState<"light" | "dark" | null>(null);
+  const [faqOpen, setFaqOpen] = useState(false);
 
   const handleRecoveryWarning = useCallback((warning: string) => {
     setMessage(warning);
@@ -308,9 +310,6 @@ export default function Home() {
   const handleToggleSidebar = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
-      if (!next) {
-        setEditorRevealKey((k) => k + 1);
-      }
       if (isDesktopViewport) {
         writeSidebarCollapsed(next);
       }
@@ -320,10 +319,17 @@ export default function Home() {
 
   const handleExpandSidebar = () => {
     setSidebarCollapsed(false);
-    setEditorRevealKey((k) => k + 1);
     if (isDesktopViewport) {
       writeSidebarCollapsed(false);
     }
+  };
+
+  const handleToggleDemo = () => {
+    setShowDemo((prev) => {
+      const next = !prev;
+      if (next) setDemoMounted(true);
+      return next;
+    });
   };
 
   const queueUndo = (label: string, previousData: Data) => {
@@ -338,10 +344,34 @@ export default function Home() {
 
   if (!data) {
     return (
-      <div className="app-shell px-4 sm:px-6 lg:px-10">
+      <div className="app-shell mx-auto max-w-[1440px] px-3.5 pt-3 pb-8 sm:px-6 sm:pt-4 lg:px-8">
+        <header className="app-header flex items-center justify-between pb-3 mb-4">
+          <div className="brand-group flex items-center gap-3">
+            <BrandLogo />
+            <div>
+              <a className="brand text-xl sm:text-[22px]" href="/">
+                轉個念<span>PickLoop</span>
+              </a>
+              <p className="brand-subtitle">選不出來，就轉個念。</p>
+            </div>
+          </div>
+        </header>
         <main className="loading" aria-busy="true">
-          正在打開轉個念…
+          <h1>轉個念 · PickLoop 線上隨機轉盤</h1>
+          <p className="mt-2">{SITE_DESCRIPTION}</p>
+          <p className="mt-4">正在打開你的轉盤工作區…</p>
         </main>
+        <section className="seo-faq-shell" aria-label="常見問題與使用說明">
+          <h2>常見問題與使用說明</h2>
+          <dl className="seo-faq-list">
+            {SEO_FAQ_ITEMS.map((item) => (
+              <div key={item.question} className="seo-faq-item">
+                <dt>{item.question}</dt>
+                <dd>{item.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </div>
     );
   }
@@ -579,7 +609,7 @@ export default function Home() {
             type="button"
             className="header-pill-btn"
             aria-expanded={showDemo}
-            onClick={() => setShowDemo((v) => !v)}
+            onClick={handleToggleDemo}
           >
             <span className="demo-dot" aria-hidden="true" />
             <span className="hidden sm:inline">{showDemo ? "收起操作示範" : "互動操作示範"}</span>
@@ -652,16 +682,16 @@ export default function Home() {
           </div>
         )}
 
-        {showDemo && (
-          <ShowcaseDrawer
-            theme={demoTheme}
-            runKey={demoRun}
-            onToggleTheme={() =>
-              setDemoThemeOverride(demoTheme === "light" ? "dark" : "light")
-            }
-            onReplay={() => setDemoRun((n) => n + 1)}
-          />
-        )}
+        <ShowcaseDrawer
+          open={showDemo}
+          mounted={demoMounted}
+          theme={demoTheme}
+          runKey={demoRun}
+          onToggleTheme={() =>
+            setDemoThemeOverride(demoTheme === "light" ? "dark" : "light")
+          }
+          onReplay={() => setDemoRun((n) => n + 1)}
+        />
 
         {saveState === "error" && !storageBlocked && (
           <div className="notice" role="alert">
@@ -716,12 +746,12 @@ export default function Home() {
         >
           <div
             id="workspace-editor"
-            key={editorRevealKey}
-            className={`editor-pane ${!sidebarCollapsed && editorRevealKey > 0 ? "reveal-ltr" : ""}`}
+            className="editor-pane"
             inert={sidebarCollapsed || undefined}
             aria-hidden={sidebarCollapsed || undefined}
           >
-            <fieldset className="editor" disabled={spinning}>
+            <div className="editor-pane-inner">
+              <fieldset className="editor" disabled={spinning}>
               <WheelSidebar
                 wheels={data.wheels}
                 activeId={data.activeId}
@@ -816,7 +846,8 @@ export default function Home() {
                 DevSettingsDockPanel && (
                   <DevSettingsDockPanel {...sharedSettingsProps} />
                 )}
-            </fieldset>
+              </fieldset>
+            </div>
           </div>
 
           <TurntableStage
@@ -840,7 +871,38 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-10 sm:mt-12 pt-5 sm:pt-6">
+      <section className="seo-faq-shell" aria-label="常見問題與使用說明">
+        <button
+          type="button"
+          className="seo-faq-trigger"
+          aria-expanded={faqOpen}
+          onClick={() => setFaqOpen((v) => !v)}
+        >
+          <span>關於轉個念 · 常見問題與公平性說明</span>
+          <span className="bulk-chevron" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+        <div
+          className="collapsible-curtain"
+          data-open={faqOpen ? "true" : "false"}
+          inert={!faqOpen || undefined}
+          aria-hidden={!faqOpen || undefined}
+        >
+          <div className="collapsible-curtain-inner">
+            <dl className="seo-faq-list grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+              {SEO_FAQ_ITEMS.map((item) => (
+                <div key={item.question} className="seo-faq-item">
+                  <dt>{item.question}</dt>
+                  <dd>{item.answer}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-6 sm:mt-8 pt-5">
         <span>{IS_DEV_TOOLS_ENABLED ? "PickLoop · 轉個念（本地開發模式）" : "PickLoop · 轉個念"}</span>
         <span>資料僅存於本機瀏覽器，可於設定中匯出備份。</span>
       </footer>

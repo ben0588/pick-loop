@@ -700,9 +700,10 @@ h3:not(:where(.ss-stage *)) {
 }
 
 /* ==========================================================================
-   Left-to-Right Abstract Reveal Animation (for Collapsible Blocks & Drawers)
-   Uses geometric clip-path curtain + translucent leading-edge light sweep.
-   Ends at clip-path: none so focus outlines on inner controls never clip.
+   Symmetrical Left-to-Right / Right-to-Left Abstract Curtain Animation
+   Used on Sidebar/Editor Collapse, Showcase Demo, Bulk Paste, Floating Sheet
+   & FAQ disclosures — opens L→R and closes R→L seamlessly without snapping.
+   Uses -10px inset bleed on open edges so focus rings & shadows never clip.
    ========================================================================== */
 
 .reveal-ltr {
@@ -711,7 +712,7 @@ h3:not(:where(.ss-stage *)) {
 
 @media (prefers-reduced-motion: no-preference) {
   .reveal-ltr {
-    animation: block-reveal-ltr 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: block-reveal-ltr 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .reveal-ltr::after {
@@ -730,12 +731,51 @@ h3:not(:where(.ss-stage *)) {
     );
     opacity: 0;
     transform: translateX(-105%);
-    animation: block-sweep-ribbon 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: block-sweep-ribbon 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
+}
 
-  .bulk[open] .bulk-body {
-    animation: block-reveal-ltr 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
+.collapsible-curtain {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsible-curtain[data-open="false"] {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.collapsible-curtain-inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  clip-path: inset(-10px -10px -10px -10px round 16px);
+  transition:
+    clip-path 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease;
+}
+
+.collapsible-curtain[data-open="true"] > .collapsible-curtain-inner {
+  overflow: visible;
+}
+
+.collapsible-curtain[data-open="false"] > .collapsible-curtain-inner {
+  opacity: 0;
+  transform: translateX(-20px);
+  clip-path: inset(-10px 100% -10px -10px round 16px);
+}
+
+.floating-sheet-curtain {
+  width: min(100%, 460px);
+  pointer-events: auto;
+}
+
+.floating-sheet-curtain[data-open="false"] {
+  pointer-events: none;
 }
 
 @keyframes block-reveal-ltr {
@@ -771,7 +811,7 @@ h3:not(:where(.ss-stage *)) {
 }
 
 /* ==========================================================================
-   Workspace Grid & Collapsible Focus Mode (Tailwind lg = 1024px)
+   Workspace Grid & Symmetrical Collapsible Editor Pane (Tailwind lg = 1024px)
    ========================================================================== */
 
 .workspace {
@@ -780,31 +820,41 @@ h3:not(:where(.ss-stage *)) {
 
 .editor-pane {
   min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.4s ease;
 }
 
-.workspace[data-sidebar-collapsed="true"] .editor-pane {
-  display: none;
+.editor-pane-inner {
+  min-width: 0;
+  min-height: 0;
+  opacity: 1;
+  transform: translateX(0);
+  clip-path: inset(-10px -10px -10px -10px round 16px);
+  transition:
+    clip-path 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease;
 }
 
 @media (min-width: 1024px) {
   .workspace {
-    transition: grid-template-columns 0.28s cubic-bezier(0.22, 1, 0.36, 1), gap 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      grid-template-columns 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+      gap 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
+}
 
-  .workspace[data-sidebar-collapsed="true"] {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0px;
-  }
-
-  .workspace[data-sidebar-collapsed="true"] .stage {
-    width: 100%;
-    max-width: 780px;
-    margin-inline: auto;
-    padding: 36px 40px;
-  }
-
-  .workspace[data-sidebar-collapsed="true"] .wheel-wrap {
-    width: min(100%, 532px);
+@media (prefers-reduced-motion: reduce) {
+  .workspace,
+  .editor-pane,
+  .editor-pane-inner,
+  .collapsible-curtain,
+  .collapsible-curtain-inner {
+    transition: none;
+    animation: none;
   }
 }
 
@@ -1065,19 +1115,43 @@ summary:hover {
 /* Bulk Paste Drawer */
 .bulk {
   margin-top: 12px;
-  padding: 4px 12px;
+  padding: 2px 12px;
   border-radius: var(--radius-md);
   background: var(--surface-muted);
   border: 1px solid var(--line);
 }
 
-.bulk[open] {
-  padding-bottom: 14px;
+button.bulk-trigger:not(:where(.ss-stage *)) {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.bulk summary {
-  font-size: 13px;
-  color: var(--ink-secondary);
+button.bulk-trigger:not(:where(.ss-stage *)):hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.bulk-chevron {
+  font-size: 12px;
+  color: var(--muted);
+  transition: transform 0.22s ease;
+}
+
+.bulk[data-open="true"] .bulk-chevron {
+  transform: rotate(180deg);
+}
+
+.bulk-body {
+  padding-bottom: 12px;
 }
 
 .check {
@@ -2349,6 +2423,64 @@ button.hub:not(:where(.ss-stage *)):disabled {
   }
 }
 
+/* Collapsible SEO FAQ & Fairness Guide (keeps above-the-fold clean on 1080p) */
+.seo-faq-shell {
+  margin-top: 28px;
+  padding: 12px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+button.seo-faq-trigger:not(:where(.ss-stage *)) {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+button.seo-faq-trigger:not(:where(.ss-stage *)):hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+button.seo-faq-trigger[aria-expanded="true"] .bulk-chevron {
+  transform: rotate(180deg);
+}
+
+.seo-faq-list {
+  margin: 0;
+  padding-bottom: 6px;
+}
+
+.seo-faq-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+}
+
+.seo-faq-item dt {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.seo-faq-item dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.65;
+}
+
 /* Footer */
 footer {
   display: flex;
@@ -3272,14 +3404,26 @@ button.floating-sheet-close:not(:where(.ss-stage *)) {
 }
 } /* end @layer components */
 
-/* Collapse state overrides Tailwind lg:grid-cols utility cleanly */
+/* Symmetrical collapse state overrides Tailwind lg:grid-cols utility cleanly */
+.workspace[data-sidebar-collapsed="true"] {
+  row-gap: 0px;
+}
+
 .workspace[data-sidebar-collapsed="true"] .editor-pane {
-  display: none;
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.workspace[data-sidebar-collapsed="true"] .editor-pane-inner {
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(-22px);
+  clip-path: inset(-10px 100% -10px -10px round 16px);
 }
 
 @media (min-width: 1024px) {
   .workspace[data-sidebar-collapsed="true"] {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 0px minmax(0, 1fr);
     gap: 0px;
   }
 

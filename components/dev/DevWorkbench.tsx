@@ -379,7 +379,13 @@ export function DevSettingsDockPanel(props: SettingsSharedProps) {
 
 export function DevSettingsFloatingBar(props: SettingsSharedProps) {
   const [openSheet, setOpenSheet] = useState<FloatingSheetId>(null);
+  const [lastSheet, setLastSheet] = useState<"effects" | "backup">("effects");
   const barRef = useRef<HTMLDivElement>(null);
+
+  const toggleSheet = (target: "effects" | "backup") => {
+    setLastSheet(target);
+    setOpenSheet((prev) => (prev === target ? null : target));
+  };
 
   useEffect(() => {
     if (!openSheet) return;
@@ -406,52 +412,58 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
 
   return (
     <div ref={barRef} className="floating-dock-anchor" aria-label="快捷設定工作列">
-      {openSheet && (
-        <div
-          className="floating-sheet reveal-ltr"
-          key={openSheet}
-          role="region"
-          aria-label={openSheet === "effects" ? "特效與節奏設定" : "匯入與備份設定"}
-        >
-          <div className="floating-sheet-header">
-            <strong>{openSheet === "effects" ? "特效與轉動節奏" : "匯入與備份"}</strong>
-            <button
-              type="button"
-              className="floating-sheet-close"
-              aria-label="收起設定面板"
-              onClick={() => setOpenSheet(null)}
-            >
-              ×
-            </button>
+      <div
+        className="collapsible-curtain floating-sheet-curtain"
+        data-open={openSheet ? "true" : "false"}
+        inert={!openSheet || undefined}
+        aria-hidden={!openSheet || undefined}
+      >
+        <div className="collapsible-curtain-inner">
+          <div
+            className="floating-sheet"
+            role="region"
+            aria-label={lastSheet === "effects" ? "特效與節奏設定" : "匯入與備份設定"}
+          >
+            <div className="floating-sheet-header">
+              <strong>{lastSheet === "effects" ? "特效與轉動節奏" : "匯入與備份"}</strong>
+              <button
+                type="button"
+                className="floating-sheet-close"
+                aria-label="收起設定面板"
+                onClick={() => setOpenSheet(null)}
+              >
+                ×
+              </button>
+            </div>
+            {lastSheet === "effects" ? (
+              <DevEffectsSection
+                duration={props.data.settings.duration}
+                effectStyle={props.effectStyle}
+                soundEnabled={props.soundEnabled}
+                spinning={props.spinning}
+                onDurationChange={props.onDurationChange}
+                onEffectStyleChange={props.onEffectStyleChange}
+                onPreviewFx={props.onPreviewFx}
+                onSoundEnabledChange={props.onSoundEnabledChange}
+              />
+            ) : (
+              <BackupSection
+                data={props.data}
+                wheel={props.wheel}
+                separated={props.separated}
+                dedupe={props.dedupe}
+                importMode={props.importMode}
+                pendingImport={props.pendingImport}
+                onImportModeChange={props.onImportModeChange}
+                onPendingImportChange={props.onPendingImportChange}
+                onConfirmImport={props.onConfirmImport}
+                onDownload={props.onDownload}
+                onMessage={props.onMessage}
+              />
+            )}
           </div>
-          {openSheet === "effects" ? (
-            <DevEffectsSection
-              duration={props.data.settings.duration}
-              effectStyle={props.effectStyle}
-              soundEnabled={props.soundEnabled}
-              spinning={props.spinning}
-              onDurationChange={props.onDurationChange}
-              onEffectStyleChange={props.onEffectStyleChange}
-              onPreviewFx={props.onPreviewFx}
-              onSoundEnabledChange={props.onSoundEnabledChange}
-            />
-          ) : (
-            <BackupSection
-              data={props.data}
-              wheel={props.wheel}
-              separated={props.separated}
-              dedupe={props.dedupe}
-              importMode={props.importMode}
-              pendingImport={props.pendingImport}
-              onImportModeChange={props.onImportModeChange}
-              onPendingImportChange={props.onPendingImportChange}
-              onConfirmImport={props.onConfirmImport}
-              onDownload={props.onDownload}
-              onMessage={props.onMessage}
-            />
-          )}
         </div>
-      )}
+      </div>
 
       <div className="floating-bar">
         <div className="floating-palettes" role="group" aria-label="快速切換配色">
@@ -481,7 +493,7 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
           type="button"
           className="floating-chip-btn"
           aria-expanded={openSheet === "effects"}
-          onClick={() => setOpenSheet((prev) => (prev === "effects" ? null : "effects"))}
+          onClick={() => toggleSheet("effects")}
         >
           特效：{activeFxName} · {props.data.settings.duration}s
         </button>
@@ -499,7 +511,7 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
           type="button"
           className="floating-chip-btn"
           aria-expanded={openSheet === "backup"}
-          onClick={() => setOpenSheet((prev) => (prev === "backup" ? null : "backup"))}
+          onClick={() => toggleSheet("backup")}
         >
           備份
         </button>
