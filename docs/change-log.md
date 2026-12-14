@@ -4,6 +4,29 @@
 
 ---
 
+## [0.4.0] - 2026-12-10
+
+完成 **Phase 3 視覺與互動大更新**，並同步整合手動深淺外觀切換與誤操作復原機制（Undo Toast），維持 `version: 1` 資料格式 100% 相容。
+
+### 視覺與色彩系統（Visual System & Palette Presets）
+- **4 套精選配色方案（`app/globals.css`、`lib/preferences.ts`）**：新增 **紫晶（Amethyst，預設）**、**青瓷（Celadon）**、**靛藍（Cobalt）**、**柿紅（Persimmon）** 四套完整深淺色設計 Token 與 6 色釉面盤面扇區，全面以 CSS `light-dark()` 統一管理並於互動控制項導入 `--control-border`（滿足 WCAG 1.4.11 ≥ 3:1 非文字對比度）。
+- **手動深淺外觀切換與零 FOUC 首屏同步（`app/layout.tsx`、`components/ImportExportPanel.tsx`）**：於「外觀、匯入與設定」提供三態外觀模式（跟隨系統並顯示目前 OS 外觀／淺色／深色），於 `<head>` 的 `<meta name="color-scheme">` 後緊接極簡同步腳本載入已存外觀與配色，並以 `:root:has(> head > meta[name="color-scheme"][content="..."])` 映射回 CSS `color-scheme`、監聽跨分頁 `storage` 事件即時同步，且同步套用至 Stageshow 示範舞台。
+- **Windows 高對比支援（`forced-colors: active`）**：為面板、按鈕、盤面邊界、指針與落定扇區補齊系統色回退，並僅於配色預覽色點使用 `forced-color-adjust: none`。
+
+### 轉盤旋轉與落定特效（Turntable Motion & Feedback）
+- **指針機械撥動與啟動手感（`components/TurntableStage.tsx`）**：啟動轉盤時加入輕微 6° 回拉蓄力曲線；旋轉過程中以 `requestAnimationFrame` 讀取合成層 `DOMMatrix` 角度，於每跨越扇區邊界時觸發輕量指針撥動微動效（含 55ms 節流防止高扇區數抖動）。
+- **無毛邊精工圓盤結構（`components/TurntableStage.tsx`、`app/globals.css`）**：將靜態外框底盤陰影（`.wheel-chassis`）與高解析度靜態外圈金屬感邊框（`.wheel-rim-overlay`，`shape-rendering="geometricPrecision"`）自旋轉圖層分離並覆蓋旋轉盤面外緣 3px 接縫；盤面改以 `560×560` 座標系搭配無外弧描邊的扇區填色與獨立放射狀分隔線，且僅於旋轉期間啟用 `will-change: transform`，徹底消除旋轉與靜止時的圓周鋸齒毛邊與色彩滲邊。
+- **全舞台落定慶祝特效**：結果落定時觸發雙層全圓盤擴散光波環、指針頂端 7 道星芒射線、橫跨整個轉盤半徑的 28 枚彩帶／菱形／釉點拋物線灑落粒子、軸心雙漣漪彈跳、顯著中獎扇區高亮（非中獎區淡化對比）與結果票根掃光進場動效；全數動效皆僅動畫 `transform` / `opacity`，並以 `@media (prefers-reduced-motion: no-preference)` 採選用式啟用，減少動態模式下仍完整保留靜態中獎扇區高亮。
+
+### 專注模式與誤操作復原（Focus Mode & Undo Toast）
+- **可收合側邊欄「專注模式」（`app/page.tsx`、`app/globals.css`）**：桌面與平板寬度（`> 860px`）可於頁首一鍵收合左側編輯欄，將轉盤放大置中並記住狀態；收合時於編輯區套用原生 `inert` 與 `aria-hidden` 維持乾淨鍵盤 Tab 順序，並於舞台上方提供快捷返回鈕；行動裝置（`<= 860px`）保持原本上下排版不受影響。
+- **無障礙復原提示列（`components/UndoToast.tsx`）**：刪除選項、刪除轉盤、全部停用或本輪暫時停用結果後，於底部通知區顯示 6 秒可點擊「復原」提示列，完整還原順序與啟用狀態；懸停或鍵盤聚焦自動暫停倒數、對話框開啟時自動抑制、以 `ariaNotify()` 搭配預掛載 `aria-live="polite"` 雙軌播報。
+
+### 測試覆蓋（Testing）
+- 新增 `tests/preferences.test.ts`（深淺模式、配色方案與專注模式偏好讀寫及異常保護）與 `tests/palette-contrast.test.ts`（直接解析 `app/globals.css` 自動驗證 4 套配色 × 深淺色共 200 組 WCAG 2.2 AA 對比度規則與 Stageshow 隔離），總測試數由 14 項提升至 19 項。
+
+---
+
 ## [0.3.0] - 2026-12-09
 
 結合專案現況與 `.agents` 技能標準（`codebase-design`、`modern-web-guidance`、`ui-ux-pro-max`、`tdd`、`domain-modeling`、`writing-for-agents`），進行全面架構深化、現代 Web 平台升級、無障礙強化與文件治理。

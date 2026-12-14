@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type Wheel, parseText } from "../lib/data";
 
 export type WheelEditorProps = {
@@ -59,6 +59,8 @@ export function WheelEditor({
   onDeleteOption,
 }: WheelEditorProps) {
   const manageRef = useRef<HTMLDetailsElement>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const bulkPanelId = useId();
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -191,59 +193,82 @@ export function WheelEditor({
         </button>
       </form>
 
-      <details className="bulk">
-        <summary>一次貼上多個選項</summary>
-        <label className="field-label" htmlFor="bulk-options">
-          每行一個選項
-        </label>
-        <textarea
-          id="bulk-options"
-          rows={5}
-          value={bulk}
-          onChange={(e) => onBulkChange(e.target.value)}
-          placeholder={"散步走走\n看一部電影\n好好休息"}
-        />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={separated}
-            onChange={(e) => onSeparatedChange(e.target.checked)}
-          />
-          同時依逗號、頓號、Tab 分隔（也適用 TXT 匯入）
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={dedupe}
-            onChange={(e) => onDedupeChange(e.target.checked)}
-          />
-          移除重複選項（也適用逐項新增與檔案合併）
-        </label>
-        <p className="muted">
-          空白行會自動略過 · 預覽 {preview.length} 個選項
-        </p>
-        {!!preview.length && (
-          <ol className="preview">
-            {preview.slice(0, 30).map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-            {preview.length > 30 && (
-              <li>其餘 {preview.length - 30} 個選項…</li>
-            )}
-          </ol>
-        )}
+      <div className="bulk" data-open={bulkOpen || undefined}>
         <button
           type="button"
-          disabled={!preview.length}
-          onClick={() => {
-            if (onAddNames(preview)) {
-              onBulkChange("");
-            }
-          }}
+          className="bulk-trigger"
+          aria-expanded={bulkOpen}
+          aria-controls={bulkPanelId}
+          onClick={() => setBulkOpen((v) => !v)}
         >
-          加入轉盤
+          <span>一次貼上多個選項</span>
+          <span className="bulk-chevron" aria-hidden="true">
+            ▾
+          </span>
         </button>
-      </details>
+        <div
+          id={bulkPanelId}
+          className="collapsible-curtain"
+          data-open={bulkOpen ? "true" : "false"}
+          inert={!bulkOpen || undefined}
+          aria-hidden={!bulkOpen || undefined}
+        >
+          <div className="collapsible-curtain-inner">
+            <div className="bulk-body">
+              <label className="field-label" htmlFor="bulk-options">
+                每行一個選項
+              </label>
+              <textarea
+                id="bulk-options"
+                rows={5}
+                value={bulk}
+                onChange={(e) => onBulkChange(e.target.value)}
+                placeholder={"散步走走\n看一部電影\n好好休息"}
+              />
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={separated}
+                  onChange={(e) => onSeparatedChange(e.target.checked)}
+                />
+                同時依逗號、頓號、Tab 分隔（也適用 TXT 匯入）
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={dedupe}
+                  onChange={(e) => onDedupeChange(e.target.checked)}
+                />
+                移除重複選項（也適用逐項新增與檔案合併）
+              </label>
+              <p className="muted">
+                空白行會自動略過 · 預覽 {preview.length} 個選項
+              </p>
+              {!!preview.length && (
+                <ol className="preview">
+                  {preview.slice(0, 30).map((n, i) => (
+                    <li key={i}>{n}</li>
+                  ))}
+                  {preview.length > 30 && (
+                    <li>其餘 {preview.length - 30} 個選項…</li>
+                  )}
+                </ol>
+              )}
+              <button
+                type="button"
+                disabled={!preview.length}
+                onClick={() => {
+                  if (onAddNames(preview)) {
+                    onBulkChange("");
+                  }
+                }}
+              >
+                加入轉盤
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div className="section-heading options-heading">
         <h2>選項清單</h2>

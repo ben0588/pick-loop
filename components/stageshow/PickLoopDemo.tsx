@@ -22,6 +22,7 @@ import "./pickloop-demo.css";
 type DemoState = {
   typed: string;
   added: boolean;
+  hubPressed: boolean;
   spinning: boolean;
   spun: boolean;
   wheelAngle: number;
@@ -31,6 +32,7 @@ type DemoState = {
 const INITIAL: DemoState = {
   typed: "",
   added: false,
+  hubPressed: false,
   spinning: false,
   spun: false,
   wheelAngle: 0,
@@ -40,9 +42,10 @@ const INITIAL: DemoState = {
 const POSTER: DemoState = {
   typed: "",
   added: true,
+  hubPressed: false,
   spinning: false,
   spun: true,
-  wheelAngle: 1125,
+  wheelAngle: 1485,
   resultOpen: true,
 };
 
@@ -51,18 +54,19 @@ const REST = {
   compact: { x: 184, y: 318 },
 };
 
+// Matches Washi (和紙素白) tactile enamel wheel slices
 const SLICES_BASE = [
-  { label: "散步", color: "#e5cbf6" },
-  { label: "電影", color: "#cbd8f6" },
-  { label: "讀書", color: "#cde9df" },
-  { label: "料理", color: "#f5e0c2" },
-  { label: "休息", color: "#f0cedb" },
+  { label: "散步", color: "#d8ebe5" },
+  { label: "電影", color: "#f3e3d1" },
+  { label: "讀書", color: "#dae5f2" },
+  { label: "料理", color: "#e7ebd5" },
+  { label: "休息", color: "#f0dce2" },
 ];
 
-const SLICE_ADDED = { label: "單車", color: "#d8c8f5" };
+const SLICE_ADDED = { label: "單車", color: "#e2e0f0" };
 
 async function script(a: Act<DemoState>) {
-  await a.wait(500);
+  await a.wait(480);
 
   // Beat 1: Focus input field and type a new option
   a.mark("type-option");
@@ -76,20 +80,21 @@ async function script(a: Act<DemoState>) {
   await a.move({ at: "add-btn", x: 0.72, y: 0.55 });
   await a.click();
   await a.set({ typed: "", added: true });
-  await a.wait(520);
+  await a.wait(500);
 
-  // Beat 3: Click spin button -> wheel rotates smoothly
-  a.mark("spin-wheel");
-  await a.move({ at: "spin-btn", x: 0.78, y: 0.58 });
+  // Beat 3: Click the center "念" hub directly -> smooth long-tail spin
+  a.mark("spin-hub");
+  await a.move({ at: "hub-btn", x: 0.56, y: 0.56 });
+  await a.set({ hubPressed: true });
   await a.click();
-  await a.set({ spinning: true, wheelAngle: 1125 });
+  await a.set({ hubPressed: false, spinning: true, wheelAngle: 1485 });
   await a.move("rest");
-  await a.wait(1650);
+  await a.wait(1850);
 
-  // Beat 4: Payoff -> wheel settles and satellite result card reveals
+  // Beat 4: Payoff -> wheel settles with glow ring & satellite result card reveals
   a.mark("payoff");
   await a.set({ spinning: false, spun: true, resultOpen: true });
-  await a.wait(2200);
+  await a.wait(2300);
 
   // Loop Reset: reverse stagger exit around the product anchor
   await a.set((s) => ({ ...s, resultOpen: false, spun: false }));
@@ -109,7 +114,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
       poster={POSTER}
       script={script}
       theme={theme}
-      accent="#9315cc"
+      accent="#1d5c54"
       cursor={{ at: REST, ripple: true }}
       className="pl-demo"
     >
@@ -125,8 +130,20 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                 {layout === "wide" && (
                   <aside className="pl-demo__sidebar">
                     <div className="pl-demo__side-head">
+                      <span className="pl-demo__logo" aria-hidden="true">
+                        <svg viewBox="0 0 36 36" fill="none">
+                          <path
+                            d="M 16.5 19.5 L 28.4 12.6 A 13.7 13.7 0 1 1 16.5 5.8 Z"
+                            fill="var(--ss-accent)"
+                          />
+                          <path
+                            d="M 19.6 16.4 L 19.6 3.5 A 12.9 12.9 0 0 1 30.8 9.95 Z"
+                            fill="#a84e18"
+                          />
+                          <circle cx="16.5" cy="19.5" r="3.1" fill="var(--ss-surface)" />
+                        </svg>
+                      </span>
                       <Bar w={52} h={6} tone={4} />
-                      <Bar w={18} h={18} r={5} tone={2} />
                     </div>
                     <div className="pl-demo__side-item" data-active="true">
                       <span className="pl-demo__side-dot" />
@@ -141,8 +158,8 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                       <Bar w={48} h={6} tone={2} />
                     </div>
                     <div className="pl-demo__side-tags">
-                      <Badge tone="accent">週末</Badge>
-                      <Bar w={36} h={18} r={99} tone={2} />
+                      <Badge tone="accent">和紙素白</Badge>
+                      <Bar w={30} h={18} r={99} tone={2} />
                     </div>
                   </aside>
                 )}
@@ -207,9 +224,14 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                   </div>
                 </div>
 
-                {/* Right Column: Turntable Stage */}
+                {/* Right Column: Clean-Bezel Turntable Stage with Clickable "念" Hub */}
                 <div className="pl-demo__turntable">
-                  <div className="pl-demo__wheel-shell">
+                  <div
+                    className="pl-demo__wheel-shell"
+                    data-spinning={s.spinning || undefined}
+                    data-settled={s.spun || undefined}
+                  >
+                    <span className="pl-demo__halo" aria-hidden />
                     <div className="pl-demo__pointer" aria-hidden />
                     <div
                       className="pl-demo__disc"
@@ -243,7 +265,14 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                         })}
                       </svg>
                     </div>
-                    <div className="pl-demo__hub">念</div>
+                    <div
+                      className="pl-demo__hub"
+                      data-target="hub-btn"
+                      data-pressed={s.hubPressed || undefined}
+                      data-spinning={s.spinning || undefined}
+                    >
+                      念
+                    </div>
                   </div>
 
                   <Button
@@ -280,7 +309,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
               </div>
             </Window>
 
-            {/* Satellite Result Card straddling the hero window's quiet lower-left/right margin */}
+            {/* Satellite Result Card straddling the hero window's quiet lower-left margin */}
             <div
               className="pl-demo__satellite"
               data-show={s.resultOpen || undefined}
@@ -296,7 +325,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                 <Roll variant="fade">{s.resultOpen ? "河濱騎單車" : "等待轉動"}</Roll>
               </div>
               <div className="pl-demo__sat-meta">
-                <Bar w={56} h={5} tone={2} />
+                <Badge tone="accent">煙火狂想 · 6s</Badge>
                 <Badge tone="success">1 / 6 等機率</Badge>
               </div>
             </div>
