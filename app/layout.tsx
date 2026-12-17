@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import {
+  AUTHOR_GITHUB_URL,
+  AUTHOR_HANDLE,
   SITE_DESCRIPTION,
   SITE_KEYWORDS,
   SITE_NAME,
@@ -18,8 +20,8 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
-  authors: [{ name: SITE_NAME, url: SITE_URL }],
-  creator: SITE_NAME,
+  authors: [{ name: AUTHOR_HANDLE, url: AUTHOR_GITHUB_URL }],
+  creator: AUTHOR_HANDLE,
   publisher: SITE_NAME,
   category: "utilities",
   alternates: {
@@ -48,7 +50,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "轉個念 · PickLoop — 免費線上隨機轉盤與決策抽籤工具",
+        alt: SITE_TITLE,
       },
     ],
   },
@@ -74,17 +76,19 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#121514" },
+    { media: "(prefers-color-scheme: light)", color: "#fff8ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#111016" },
   ],
 };
 
-const PROD_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=s==="dark"?"dark":"light";}d.dataset.palette="washi";if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
+const PROD_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var dark=s==="dark";var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=dark?"dark":"light";}d.dataset.theme=dark?"stage-noir":"carnival-pop";if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
 
-const DEV_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=s==="dark"?"dark":"light";}var p=localStorage.getItem("pickloop:palette");if(p==="washi"||p==="editorial"||p==="mist"||p==="sage"||p==="twilight"){d.dataset.palette=p;}else{d.dataset.palette="washi";}if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
+const DEV_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=s==="dark"?"dark":"light";}var t=localStorage.getItem("pickloop:theme-edition");if(t==="craft-studio"||t==="carnival-pop"||t==="stage-noir"||t==="swiss-kinetic"){d.dataset.theme=t;}else{d.dataset.theme="carnival-pop";}if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
 
 const APPEARANCE_INIT_SCRIPT =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1" ? DEV_INIT_SCRIPT : PROD_INIT_SCRIPT;
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? DEV_INIT_SCRIPT
+    : PROD_INIT_SCRIPT;
 
 const STRUCTURED_DATA_JSON = JSON.stringify(buildStructuredDataJsonLd());
 
@@ -92,7 +96,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-Hant" data-palette="washi" suppressHydrationWarning>
+    <html lang="zh-Hant" data-theme="carnival-pop" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_INIT_SCRIPT }} />

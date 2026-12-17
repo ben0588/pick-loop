@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialData, parseText, randomIndex, validateData } from "../lib/data.ts";
+import { initialData, parseText, randomIndex, uid, validateData } from "../lib/data.ts";
 
 test("多行與快速分隔輸入會移除空白，重複處理由設定決定", () => {
   assert.deepEqual(parseText(" A \r\n\nB\nA ", false, true), ["A", "B"]);
@@ -31,4 +31,13 @@ test("抽選只回傳有效索引，單選項總是回傳零", () => {
   assert.equal(randomIndex(1), 0);
   for (let i = 0; i < 100; i++) { const index = randomIndex(5000); assert.ok(index >= 0 && index < 5000); }
   assert.throws(() => randomIndex(0));
+});
+test("uid 在缺少 crypto.randomUUID 的非安全環境可回退產生有效 UUID v4", () => {
+  const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.match(uid(), uuidV4);
+  const fallbackIds = new Set(
+    Array.from({ length: 20 }, () => uid({ getRandomValues: (arr) => crypto.getRandomValues(arr) })),
+  );
+  assert.equal(fallbackIds.size, 20);
+  for (const id of fallbackIds) assert.match(id, uuidV4);
 });

@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Option, type Wheel, randomIndex } from "../lib/data";
-import { type EffectStyleId } from "../lib/preferences";
+import {
+  type EffectStyleId,
+  type ThemeEditionId,
+  getThemeEditionPreset,
+} from "../lib/preferences";
 import { playSpinStartSound, playTickSound, playWinChime } from "../lib/turntable-audio";
 import {
   MAX_RENDERED_SLICES,
@@ -44,6 +48,7 @@ export type TurntableStageProps = {
   wheel: Wheel | undefined;
   enabled: Option[];
   durationSeconds: number;
+  themeEdition: ThemeEditionId;
   effectStyle: EffectStyleId;
   soundEnabled: boolean;
   fxPreviewNonce: number;
@@ -63,6 +68,7 @@ export function TurntableStage({
   wheel,
   enabled,
   durationSeconds,
+  themeEdition,
   effectStyle,
   soundEnabled,
   fxPreviewNonce,
@@ -92,6 +98,9 @@ export function TurntableStage({
   soundEnabledRef.current = soundEnabled;
   const effectStyleRef = useRef(effectStyle);
   effectStyleRef.current = effectStyle;
+  const spinProfile = getThemeEditionPreset(themeEdition).spinProfile;
+  const spinProfileRef = useRef(spinProfile);
+  spinProfileRef.current = spinProfile;
 
   const [winnerSector, setWinnerSector] = useState<number | null>(null);
   const [celebrationKey, setCelebrationKey] = useState(0);
@@ -164,18 +173,19 @@ export function TurntableStage({
       const triggerFlick = (speedRatio: number) => {
         const pointer = pointerRef.current;
         if (!pointer) return;
-        const kickDeg = -(12 + speedRatio * 10);
+        const profile = spinProfileRef.current;
+        const kickDeg = -(profile.pointerKickBase + speedRatio * profile.pointerKickRange);
         pointerAnimRef.current?.cancel();
         pointerAnimRef.current = pointer.animate(
           [
             { transform: "rotate(0deg)" },
             { transform: `rotate(${kickDeg.toFixed(1)}deg)`, offset: 0.3 },
-            { transform: "rotate(5deg)", offset: 0.72 },
+            { transform: "rotate(4deg)", offset: 0.72 },
             { transform: "rotate(0deg)" },
           ],
           {
-            duration: 92,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            duration: profile.pointerDurationMs,
+            easing: "cubic-bezier(0.23, 1, 0.32, 1)",
           }
         );
       };
@@ -251,17 +261,39 @@ export function TurntableStage({
     }
 
     try {
-      const keyframes = reduced
+      const profile = spinProfileRef.current;
+      const keyframes: Keyframe[] = reduced
         ? [
             { transform: `rotate(${plan.startAngle}deg)` },
             { transform: `rotate(${plan.endAngle}deg)` },
           ]
-        : [
-            { transform: `rotate(${plan.startAngle}deg)`, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+        : profile.overshootDeg > 0
+        ? [
             {
-              transform: `rotate(${plan.startAngle - 8}deg)`,
-              offset: 0.04,
-              easing: "cubic-bezier(0.08, 0.86, 0.12, 1)",
+              transform: `rotate(${plan.startAngle}deg)`,
+              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+            },
+            {
+              transform: `rotate(${plan.startAngle - profile.windupDeg}deg)`,
+              offset: profile.windupOffset,
+              easing: profile.mainEasing,
+            },
+            {
+              transform: `rotate(${plan.endAngle + profile.overshootDeg}deg)`,
+              offset: profile.overshootOffset,
+              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+            },
+            { transform: `rotate(${plan.endAngle}deg)` },
+          ]
+        : [
+            {
+              transform: `rotate(${plan.startAngle}deg)`,
+              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+            },
+            {
+              transform: `rotate(${plan.startAngle - profile.windupDeg}deg)`,
+              offset: profile.windupOffset,
+              easing: profile.mainEasing,
             },
             { transform: `rotate(${plan.endAngle}deg)` },
           ];
@@ -347,9 +379,8 @@ export function TurntableStage({
     >
       <div className="stage-layout">
         <div className="stage-title">
-          <div className="stage-topbar">
-            <span className="eyebrow">留一點空間，給意想不到</span>
-            {sidebarCollapsed && (
+          {sidebarCollapsed && (
+            <div className="stage-topbar">
               <button
                 type="button"
                 className="focus-banner-pill"
@@ -358,17 +389,17 @@ export function TurntableStage({
                 <span className="lg:hidden">展開轉盤與選項</span>
                 <span className="hidden lg:inline">專注模式 · 展開編輯欄</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
           <h1 id="turntable-heading" tabIndex={-1} className="text-2xl sm:text-[28px]">
-            {wheel?.name || "從一個念頭開始"}
+            {wheel?.name || "建立你的第一個轉盤"}
           </h1>
           <p className="text-sm">
             {enabled.length
-              ? `${enabled.length} 個可能，點中間的「念」或右側按鈕就能轉。`
+              ? `${enabled.length} 個選項`
               : sidebarCollapsed
-              ? "點上方按鈕展開編輯欄，加入並啟用選項即可開始。"
-              : "在左側加入並啟用選項，就可以開始。"}
+              ? "點上方按鈕加入選項即可開始"
+              : "在左側加入並啟用選項即可開始"}
           </p>
         </div>
 
@@ -575,7 +606,7 @@ export function TurntableStage({
           <circle cx="17" cy="12.5" r="4" fill="var(--surface)" />
         </svg>
 
-        {/* Interactive Center "念" Hub Trigger */}
+        {/* Interactive Center "轉" Hub Trigger */}
         <button
           type="button"
           className="hub"
@@ -585,16 +616,16 @@ export function TurntableStage({
             spinning
               ? "轉盤轉動中"
               : enabled.length
-              ? "點擊中間的念開始轉動轉盤"
+              ? "點擊中間的轉開始轉動轉盤"
               : "請先新增並啟用選項再轉動"
           }
-          title={canSpin ? "點擊「念」立即轉動" : undefined}
+          title={canSpin ? "點擊「轉」立即轉動" : undefined}
         >
           <span className="hub-orbit" aria-hidden="true" />
           <span className="hub-ring hub-ring--1" aria-hidden="true" />
           <span className="hub-ring hub-ring--2" aria-hidden="true" />
           <span className="hub-char" aria-hidden="true">
-            念
+            轉
           </span>
         </button>
           </div>
@@ -606,10 +637,10 @@ export function TurntableStage({
             <div role="status" aria-live="polite" aria-atomic="true" className="result-readout">
               <span>
                 {result
-                  ? "這次，就決定是"
+                  ? "這次決定是"
                   : spinning
-                  ? "指針正掃過…"
-                  : "下一個答案，等你轉出來。"}
+                  ? "抽選中…"
+                  : "等待抽選"}
               </span>
               {spinning && liveTicker && (
                 <strong className="result-live-ticker" aria-hidden="true">
@@ -637,22 +668,22 @@ export function TurntableStage({
               disabled={!canSpin}
               onClick={() => void spin()}
             >
-              {spinning ? "念頭轉動中…" : result ? "再轉一次 ↻" : "轉個念 ↻"}
+              {spinning ? "抽選中…" : result ? "再轉一次 ↻" : "開始轉盤 ↻"}
             </button>
             {enabled.length > 0 && (
               <span className="kbd-hint" aria-hidden="true">
-                點擊軸心「念」或按 <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd>
+                <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd>
               </span>
             )}
           </div>
 
-          <p className="wheel-hint">
-            {enabled.length > MAX_RENDERED_SLICES
-              ? "選項較多，盤面以分組色塊呈現；每個啟用選項的抽中機率相同。"
-              : enabled.length > 16
-              ? "盤面數字對應已啟用選項的順序，完整名稱見清單。"
-              : "每個啟用的選項，都有相同機會。"}
-          </p>
+          {enabled.length > 16 && (
+            <p className="wheel-hint">
+              {enabled.length > MAX_RENDERED_SLICES
+                ? "盤面以分組色塊呈現，各選項抽中機率相同。"
+                : "盤面編號對應清單順序。"}
+            </p>
+          )}
         </div>
       </div>
     </section>

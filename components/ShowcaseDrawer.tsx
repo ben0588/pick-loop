@@ -75,9 +75,9 @@ export function ShowcaseDrawer({
           <div className="showcase-header flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4 sm:mb-5">
             <div className="showcase-title-group">
               <span className="showcase-badge">動態導覽示範</span>
-              <h2>三秒看懂「轉個念」：新增想法、點中間「念」開轉、收下決定</h2>
+              <h2>三秒看懂「PickLoop 轉轉樂」：新增選項、點中間「轉」開轉、揭曉結果</h2>
               <p>
-                同步最新和紙素白介面與軸心「念」直覺點擊互動，並支援深淺舞台檢視與煙火狂想 6 秒特效。
+                同步正式版「派對遊樂」視覺與軸心「轉」直覺點擊互動，並支援深淺舞台檢視與星火盛典 5 秒慶祝特效。
               </p>
             </div>
             <div className="showcase-actions flex items-center gap-2 flex-wrap">

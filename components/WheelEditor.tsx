@@ -9,21 +9,17 @@ export type WheelEditorProps = {
   bulk: string;
   separated: boolean;
   dedupe: boolean;
-  tag: string;
   searchQuery: string;
   page: number;
   onSingleChange: (value: string) => void;
   onBulkChange: (value: string) => void;
   onSeparatedChange: (value: boolean) => void;
   onDedupeChange: (value: boolean) => void;
-  onTagChange: (value: string) => void;
   onSearchQueryChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onDuplicateWheel: () => void;
   onRequestDeleteWheel: () => void;
   onRenameWheel: (name: string, normalize?: boolean) => void;
-  onAddTag: (tag: string) => void;
-  onRemoveTag: (tag: string) => void;
   onAddNames: (names: string[]) => boolean;
   onSetAllEnabled: (enabled: boolean) => void;
   onToggleOption: (optionId: string) => void;
@@ -37,21 +33,17 @@ export function WheelEditor({
   bulk,
   separated,
   dedupe,
-  tag,
   searchQuery,
   page,
   onSingleChange,
   onBulkChange,
   onSeparatedChange,
   onDedupeChange,
-  onTagChange,
   onSearchQueryChange,
   onPageChange,
   onDuplicateWheel,
   onRequestDeleteWheel,
   onRenameWheel,
-  onAddTag,
-  onRemoveTag,
   onAddNames,
   onSetAllEnabled,
   onToggleOption,
@@ -130,42 +122,6 @@ export function WheelEditor({
         onChange={(e) => onRenameWheel(e.target.value, false)}
         onBlur={() => onRenameWheel(wheel.name, true)}
       />
-
-      {!!wheel.tags.length && (
-        <div className="tags current-tags">
-          {wheel.tags.map((t) => (
-            <button
-              type="button"
-              key={t}
-              aria-label={`移除標籤 ${t}`}
-              onClick={() => onRemoveTag(t)}
-            >
-              {t} ×
-            </button>
-          ))}
-        </div>
-      )}
-
-      <form
-        className="input-row tag-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const trimmed = tag.trim();
-          if (trimmed) onAddTag(trimmed);
-          onTagChange("");
-        }}
-      >
-        <input
-          aria-label="新標籤"
-          placeholder="加個標籤，例如：週末"
-          value={tag}
-          maxLength={40}
-          onChange={(e) => onTagChange(e.target.value)}
-        />
-        <button type="submit" disabled={!tag.trim()}>
-          加標籤
-        </button>
-      </form>
 
       <div className="divider" />
 

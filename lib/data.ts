@@ -11,7 +11,22 @@ export const DEFAULT_DURATION: SpinDuration = 6;
 export const DEFAULT_WHEEL_NAME = "未命名轉盤";
 export const DEFAULT_OPTION_NAME = "未命名選項";
 
-export const uid = () => crypto.randomUUID();
+type CryptoLike = {
+  randomUUID?: () => string;
+  getRandomValues: (array: Uint8Array) => Uint8Array;
+};
+
+export function uid(cryptoImpl: CryptoLike = crypto): string {
+  if (typeof cryptoImpl.randomUUID === "function") {
+    return cryptoImpl.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  cryptoImpl.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export const makeOptions = (names: string[]): Option[] =>
   names.map((name) => ({ id: uid(), name, enabled: true }));
@@ -32,7 +47,6 @@ export function initialData(): Data {
     "試一道新料理",
     "好好休息",
   ]);
-  wheel.tags = ["週末"];
   return { version: 1, wheels: [wheel], activeId: wheel.id, settings: { duration: DEFAULT_DURATION } };
 }
 
@@ -44,7 +58,7 @@ export function ssrPlaceholderData(): Data {
   const wheel: Wheel = {
     id: "ssr-wheel-default",
     name: "今天想做什麼？",
-    tags: ["週末"],
+    tags: [],
     options: [
       { id: "ssr-opt-1", name: "散步走走", enabled: true },
       { id: "ssr-opt-2", name: "看一部電影", enabled: true },

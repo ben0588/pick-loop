@@ -14,36 +14,41 @@ import { UndoToast } from "../components/UndoToast";
 import { WheelEditor } from "../components/WheelEditor";
 import { WheelSidebar } from "../components/WheelSidebar";
 import { type Data, type Option, makeWheel } from "../lib/data";
-import { SEO_FAQ_ITEMS } from "../lib/seo";
+import {
+  AUTHOR_GITHUB_URL,
+  AUTHOR_HANDLE,
+  SEO_FAQ_ITEMS,
+} from "../lib/seo";
 import {
   COLOR_SCHEME_STORAGE_KEY,
   DEFAULT_COLOR_SCHEME,
   DEFAULT_EFFECT_STYLE,
-  DEFAULT_PALETTE,
+  DEFAULT_THEME_EDITION,
   EFFECT_STYLE_STORAGE_KEY,
-  PALETTE_PRESETS,
-  PALETTE_STORAGE_KEY,
   SETTINGS_LAYOUT_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
   SOUND_ENABLED_STORAGE_KEY,
+  THEME_EDITION_STORAGE_KEY,
   type ColorSchemePreference,
   type EffectStyleId,
-  type PaletteId,
   type SettingsLayoutId,
+  type ThemeEditionId,
   applyColorSchemeToDocument,
-  applyPaletteToDocument,
+  applyThemeEditionToDocument,
+  getThemeEditionForColorScheme,
+  getThemeEditionPreset,
   readColorSchemePreference,
   readEffectStylePreference,
-  readPalettePreference,
   readSettingsLayoutPreference,
   readSidebarCollapsed,
   readSoundEnabledPreference,
+  readThemeEditionPreference,
   writeColorSchemePreference,
   writeEffectStylePreference,
-  writePalettePreference,
   writeSettingsLayoutPreference,
   writeSidebarCollapsed,
   writeSoundEnabledPreference,
+  writeThemeEditionPreference,
 } from "../lib/preferences";
 import { readRawData } from "../lib/storage";
 import { usePickLoopStorage } from "../lib/use-pickloop-store";
@@ -51,15 +56,12 @@ import {
   type ImportMode,
   type ParsedImport,
   addOptionsToActiveWheel,
-  addTagToActiveWheel,
   addWheelToData,
   applyImportToData,
   deleteActiveWheel,
   deleteOption,
   duplicateActiveWheel,
   getActiveWheel,
-  getAllTags,
-  removeTagFromActiveWheel,
   renameActiveWheel,
   renameOption,
   setAllOptionsEnabled,
@@ -67,9 +69,10 @@ import {
   toggleOptionEnabled,
 } from "../lib/wheel-domain";
 
-// Compile-time constant: Turbopack folds process.env.NEXT_PUBLIC_* directly
-// so DevWorkbench is 100% tree-shaken out of production builds when unset.
-const IS_DEV_TOOLS_ENABLED = process.env.NEXT_PUBLIC_DEV_TOOLS === "1";
+// Compile-time constant: active automatically in `next dev` (or explicit NEXT_PUBLIC_DEV_TOOLS=1),
+// and 100% tree-shaken out of production builds when unset.
+const IS_DEV_TOOLS_ENABLED =
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1";
 
 function DevBarSkeleton() {
   return (
@@ -92,16 +95,16 @@ function DevBarSkeleton() {
   );
 }
 
-const DevPaletteTabBar =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
-    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteTabBar), {
+const DevEditionTabBar =
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevEditionTabBar), {
         ssr: false,
         loading: () => <DevBarSkeleton />,
       })
     : null;
 
 const DevStyleSwitcherBar =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(
         () => import("../components/dev/DevWorkbench").then((m) => m.DevStyleSwitcherBar),
         { ssr: false, loading: () => <DevBarSkeleton /> }
@@ -109,21 +112,21 @@ const DevStyleSwitcherBar =
     : null;
 
 const DevEffectsSection =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevEffectsSection), {
         ssr: false,
       })
     : null;
 
-const DevPaletteSection =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
-    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevPaletteSection), {
+const DevEditionSection =
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+    ? dynamic(() => import("../components/dev/DevWorkbench").then((m) => m.DevEditionSection), {
         ssr: false,
       })
     : null;
 
 const DevSettingsDockPanel =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(
         () => import("../components/dev/DevWorkbench").then((m) => m.DevSettingsDockPanel),
         { ssr: false }
@@ -131,7 +134,7 @@ const DevSettingsDockPanel =
     : null;
 
 const DevSettingsFloatingBar =
-  process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
+  process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
     ? dynamic(
         () => import("../components/dev/DevWorkbench").then((m) => m.DevSettingsFloatingBar),
         { ssr: false }
@@ -147,7 +150,6 @@ type UndoSnapshot = {
   id: number;
   label: string;
   previousData: Data;
-  previousFilter: string;
 };
 
 function download(name: string, text: string, type: string) {
@@ -161,12 +163,10 @@ function download(name: string, text: string, type: string) {
 
 export default function Home() {
   const [message, setMessage] = useState("");
-  const [filter, setFilter] = useState("");
   const [single, setSingle] = useState("");
   const [bulk, setBulk] = useState("");
   const [separated, setSeparated] = useState(false);
   const [dedupe, setDedupe] = useState(true);
-  const [tag, setTag] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -180,9 +180,9 @@ export default function Home() {
   const undoIdRef = useRef(0);
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
 
-  // UI preferences (default light, default washi, no OS theme detection)
+  // UI preferences (default light, default craft-studio)
   const [colorScheme, setColorScheme] = useState<ColorSchemePreference>(DEFAULT_COLOR_SCHEME);
-  const [palette, setPalette] = useState<PaletteId>(DEFAULT_PALETTE);
+  const [themeEdition, setThemeEdition] = useState<ThemeEditionId>(DEFAULT_THEME_EDITION);
   const [effectStyle, setEffectStyle] = useState<EffectStyleId>(DEFAULT_EFFECT_STYLE);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [settingsLayout, setSettingsLayout] = useState<SettingsLayoutId>(
@@ -232,9 +232,13 @@ export default function Home() {
     if (typeof window === "undefined") return;
 
     const initialScheme = readColorSchemePreference();
-    const initialEffectStyle = readEffectStylePreference();
+    const initialEdition = IS_DEV_TOOLS_ENABLED
+      ? readThemeEditionPreference()
+      : getThemeEditionForColorScheme(initialScheme);
+    const initialEffectStyle = IS_DEV_TOOLS_ENABLED
+      ? readEffectStylePreference()
+      : DEFAULT_EFFECT_STYLE;
     const initialSoundEnabled = readSoundEnabledPreference();
-    const initialPalette = IS_DEV_TOOLS_ENABLED ? readPalettePreference() : DEFAULT_PALETTE;
     const initialLayout: SettingsLayoutId = IS_DEV_TOOLS_ENABLED
       ? readSettingsLayoutPreference()
       : "drawer";
@@ -242,7 +246,7 @@ export default function Home() {
     const initialCollapsed = desktopMql.matches ? readSidebarCollapsed() : true;
 
     setColorScheme(initialScheme);
-    setPalette(initialPalette);
+    setThemeEdition(initialEdition);
     setEffectStyle(initialEffectStyle);
     setSoundEnabled(initialSoundEnabled);
     setSettingsLayout(initialLayout);
@@ -251,7 +255,7 @@ export default function Home() {
     setSidebarReady(true);
     delete document.documentElement.dataset.sidebarCollapsed;
     applyColorSchemeToDocument(initialScheme);
-    applyPaletteToDocument(initialPalette);
+    applyThemeEditionToDocument(initialEdition);
 
     // Enable symmetrical collapse transitions only after initial paint settles (zero load flash)
     let raf2 = 0;
@@ -269,11 +273,19 @@ export default function Home() {
         const nextScheme = readColorSchemePreference();
         setColorScheme(nextScheme);
         applyColorSchemeToDocument(nextScheme);
+        if (!IS_DEV_TOOLS_ENABLED) {
+          const nextEdition = getThemeEditionForColorScheme(nextScheme);
+          setThemeEdition(nextEdition);
+          applyThemeEditionToDocument(nextEdition);
+        }
       }
-      if (IS_DEV_TOOLS_ENABLED && (event.key === PALETTE_STORAGE_KEY || event.key === null)) {
-        const nextPalette = readPalettePreference();
-        setPalette(nextPalette);
-        applyPaletteToDocument(nextPalette);
+      if (
+        IS_DEV_TOOLS_ENABLED &&
+        (event.key === THEME_EDITION_STORAGE_KEY || event.key === null)
+      ) {
+        const nextEdition = readThemeEditionPreference();
+        setThemeEdition(nextEdition);
+        applyThemeEditionToDocument(nextEdition);
       }
       if (event.key === EFFECT_STYLE_STORAGE_KEY || event.key === null) {
         setEffectStyle(readEffectStylePreference());
@@ -323,14 +335,24 @@ export default function Home() {
     setColorScheme(next);
     writeColorSchemePreference(next);
     applyColorSchemeToDocument(next);
+    if (!IS_DEV_TOOLS_ENABLED) {
+      const nextEdition = getThemeEditionForColorScheme(next);
+      setThemeEdition(nextEdition);
+      applyThemeEditionToDocument(nextEdition);
+    }
     setDemoThemeOverride(null);
   };
 
-  const handlePaletteChange = (next: PaletteId) => {
+  const handleThemeEditionChange = (next: ThemeEditionId) => {
     if (!IS_DEV_TOOLS_ENABLED) return;
-    setPalette(next);
-    writePalettePreference(next);
-    applyPaletteToDocument(next);
+    const preset = getThemeEditionPreset(next);
+    setThemeEdition(next);
+    writeThemeEditionPreference(next);
+    applyThemeEditionToDocument(next);
+    // Sync each edition's signature celebration FX & spin pacing when previewing versions
+    setEffectStyle(preset.defaultEffectStyle);
+    writeEffectStylePreference(preset.defaultEffectStyle);
+    setData((d) => (d ? setSpinDuration(d, preset.spinProfile.defaultDurationSeconds) : d));
   };
 
   const handleEffectStyleChange = (next: EffectStyleId) => {
@@ -385,13 +407,11 @@ export default function Home() {
       id: undoIdRef.current,
       label,
       previousData,
-      previousFilter: filter,
     });
   };
 
   const wheel = getActiveWheel(data);
   const enabled = wheel?.options.filter((o) => o.enabled) ?? [];
-  const tags = getAllTags(data);
 
   const clearResult = () => {
     setResult("");
@@ -404,13 +424,11 @@ export default function Home() {
     setSearchQuery("");
     setBulk("");
     setSingle("");
-    setTag("");
   };
 
   const handleUndo = () => {
     if (!undoSnapshot) return;
     setData(undoSnapshot.previousData);
-    setFilter(undoSnapshot.previousFilter);
     clearResult();
     setUndoSnapshot(null);
     setMessage("已復原剛才的操作。");
@@ -428,7 +446,6 @@ export default function Home() {
       return;
     }
     setData(outcome.data);
-    setFilter("");
     resetEditorTransient();
   };
 
@@ -439,7 +456,6 @@ export default function Home() {
       return;
     }
     setData(outcome.data);
-    setFilter("");
     resetEditorTransient();
   };
 
@@ -448,9 +464,6 @@ export default function Home() {
     const snapshot = data;
     const next = deleteActiveWheel(data);
     setData(next);
-    if (filter && !getAllTags(next).includes(filter)) {
-      setFilter("");
-    }
     resetEditorTransient();
     setMessage("");
     queueUndo(`已刪除轉盤「${deletedName}」。`, snapshot);
@@ -464,11 +477,7 @@ export default function Home() {
     }
     clearResult();
     setData(outcome.data);
-    setMessage(
-      `已新增 ${outcome.addedCount} 個選項${
-        outcome.skippedCount > 0 ? "，重複項目已略過" : ""
-      }。`
-    );
+    setMessage("");
     return true;
   };
 
@@ -481,7 +490,6 @@ export default function Home() {
     }
     setData(outcome.data);
     if (importMode === "new") {
-      setFilter("");
       resetEditorTransient();
     } else {
       clearResult();
@@ -517,7 +525,7 @@ export default function Home() {
       ? {
           open: true,
           title: `刪除「${pendingConfirm.wheelName}」？`,
-          description: "刪除後仍可於 6 秒內點選復原；若未復原，轉盤內的所有選項與標籤將一併移除。",
+          description: "刪除後仍可於 3 秒內點選復原；若未復原，轉盤內的所有選項將一併移除。",
           confirmLabel: "確認刪除",
           tone: "danger" as const,
           onConfirm: () => {
@@ -548,10 +556,14 @@ export default function Home() {
         };
 
   const effectiveLayout: SettingsLayoutId = IS_DEV_TOOLS_ENABLED ? settingsLayout : "drawer";
-  const effectiveEffectStyle: EffectStyleId = IS_DEV_TOOLS_ENABLED ? effectStyle : "firework";
-  const effectiveDuration = IS_DEV_TOOLS_ENABLED ? data.settings.duration : 6;
-  const activePaletteColor =
-    PALETTE_PRESETS.find((p) => p.id === palette)?.swatches[0] ?? "#1d5c54";
+  const effectiveThemeEdition: ThemeEditionId = IS_DEV_TOOLS_ENABLED
+    ? themeEdition
+    : getThemeEditionForColorScheme(colorScheme);
+  const effectiveEffectStyle: EffectStyleId = IS_DEV_TOOLS_ENABLED
+    ? effectStyle
+    : DEFAULT_EFFECT_STYLE;
+  const effectiveDuration = IS_DEV_TOOLS_ENABLED ? data.settings.duration : 5;
+  const activeEditionColor = getThemeEditionPreset(effectiveThemeEdition).swatches[0];
 
   const sharedSettingsProps: SettingsSharedProps = {
     data,
@@ -560,11 +572,11 @@ export default function Home() {
     dedupe,
     importMode,
     pendingImport,
-    palette,
+    themeEdition: effectiveThemeEdition,
     effectStyle,
     soundEnabled,
     spinning,
-    onPaletteChange: handlePaletteChange,
+    onThemeEditionChange: handleThemeEditionChange,
     onEffectStyleChange: handleEffectStyleChange,
     onPreviewFx: handlePreviewFx,
     onSoundEnabledChange: handleSoundEnabledChange,
@@ -594,9 +606,9 @@ export default function Home() {
           <BrandLogo />
           <div>
             <a className="brand text-xl sm:text-[22px]" href="/">
-              轉個念<span>PickLoop</span>
+              轉轉樂<span>PickLoop</span>
             </a>
-            <p className="brand-subtitle hidden sm:block">選不出來，就轉個念。</p>
+            <p className="brand-subtitle hidden sm:block">選不出來，就轉一下。</p>
           </div>
         </div>
         <div className="header-controls flex items-center gap-2 flex-wrap">
@@ -643,7 +655,7 @@ export default function Home() {
               {IS_DEV_TOOLS_ENABLED ? (
                 <span
                   className="header-palette-dot"
-                  style={{ backgroundColor: activePaletteColor }}
+                  style={{ backgroundColor: activeEditionColor }}
                   aria-hidden="true"
                 />
               ) : (
@@ -689,9 +701,14 @@ export default function Home() {
       </header>
 
       <main id="main-content">
-        {IS_DEV_TOOLS_ENABLED && DevPaletteTabBar && DevStyleSwitcherBar && (
-          <div className="preview-switchers-stack grid grid-cols-1 xl:grid-cols-2 gap-2.5 mb-4">
-            <DevPaletteTabBar palette={palette} onPaletteChange={handlePaletteChange} />
+        {IS_DEV_TOOLS_ENABLED && DevEditionTabBar && DevStyleSwitcherBar && (
+          <div className="preview-switchers-stack grid grid-cols-1 gap-2.5 mb-4">
+            <DevEditionTabBar
+              themeEdition={effectiveThemeEdition}
+              spinning={spinning}
+              onThemeEditionChange={handleThemeEditionChange}
+              onPreviewFx={handlePreviewFx}
+            />
             <DevStyleSwitcherBar
               layout={settingsLayout}
               onLayoutChange={handleSettingsLayoutChange}
@@ -775,9 +792,6 @@ export default function Home() {
               <WheelSidebar
                 wheels={data.wheels}
                 activeId={data.activeId}
-                tags={tags}
-                filter={filter}
-                onFilterChange={setFilter}
                 onSelectWheel={handleSelectWheel}
                 onAddWheel={handleAddWheel}
               />
@@ -789,14 +803,12 @@ export default function Home() {
                   bulk={bulk}
                   separated={separated}
                   dedupe={dedupe}
-                  tag={tag}
                   searchQuery={searchQuery}
                   page={page}
                   onSingleChange={setSingle}
                   onBulkChange={setBulk}
                   onSeparatedChange={setSeparated}
                   onDedupeChange={setDedupe}
-                  onTagChange={setTag}
                   onSearchQueryChange={setSearchQuery}
                   onPageChange={setPage}
                   onDuplicateWheel={handleDuplicateWheel}
@@ -811,18 +823,6 @@ export default function Home() {
                     setData((d) =>
                       d ? renameActiveWheel(d, name, normalize) : d
                     );
-                  }}
-                  onAddTag={(newTag) => {
-                    clearResult();
-                    setData((d) => (d ? addTagToActiveWheel(d, newTag) : d));
-                  }}
-                  onRemoveTag={(oldTag) => {
-                    clearResult();
-                    const next = removeTagFromActiveWheel(data, oldTag);
-                    setData(next);
-                    if (filter === oldTag && !getAllTags(next).includes(oldTag)) {
-                      setFilter("");
-                    }
                   }}
                   onAddNames={handleAddNames}
                   onSetAllEnabled={(nextEnabled) => {
@@ -874,6 +874,7 @@ export default function Home() {
             wheel={wheel}
             enabled={enabled}
             durationSeconds={effectiveDuration}
+            themeEdition={effectiveThemeEdition}
             effectStyle={effectiveEffectStyle}
             soundEnabled={soundEnabled}
             fxPreviewNonce={fxPreviewNonce}
@@ -898,7 +899,7 @@ export default function Home() {
           aria-expanded={faqOpen}
           onClick={() => setFaqOpen((v) => !v)}
         >
-          <span>關於轉個念 · 常見問題與公平性說明</span>
+          <span>關於 PickLoop 轉轉樂 · 常見問題與公平性說明</span>
           <span className="bulk-chevron" aria-hidden="true">
             ▾
           </span>
@@ -923,7 +924,33 @@ export default function Home() {
       </section>
 
       <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 mt-6 sm:mt-8 pt-5">
-        <span>{IS_DEV_TOOLS_ENABLED ? "PickLoop · 轉個念（本地開發模式）" : "PickLoop · 轉個念"}</span>
+        <div className="footer-meta-group">
+          <span>
+            {IS_DEV_TOOLS_ENABLED
+              ? "PickLoop 轉轉樂（本地開發模式）"
+              : "PickLoop 轉轉樂"}
+          </span>
+          <span className="footer-sep" aria-hidden="true">
+            /
+          </span>
+          <a
+            href={AUTHOR_GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-github-link"
+            aria-label={`作者 ${AUTHOR_HANDLE} 的 GitHub 個人主頁（另開新分頁）`}
+          >
+            <svg
+              className="footer-github-icon"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+            </svg>
+            <span>GitHub @{AUTHOR_HANDLE}</span>
+          </a>
+        </div>
         <span>資料僅存於本機瀏覽器，可於設定中匯出備份。</span>
       </footer>
 
@@ -951,7 +978,7 @@ export default function Home() {
             ) : undefined
           }
           extraSectionSlot={
-            IS_DEV_TOOLS_ENABLED && DevEffectsSection && DevPaletteSection ? (
+            IS_DEV_TOOLS_ENABLED && DevEffectsSection && DevEditionSection ? (
               <>
                 <section className="drawer-card">
                   <h3>特效與轉動節奏</h3>
@@ -972,10 +999,10 @@ export default function Home() {
                   />
                 </section>
                 <section className="drawer-card">
-                  <h3>配色主題</h3>
-                  <DevPaletteSection
-                    palette={palette}
-                    onPaletteChange={handlePaletteChange}
+                  <h3>UI / UX 動畫配色版本</h3>
+                  <DevEditionSection
+                    themeEdition={effectiveThemeEdition}
+                    onThemeEditionChange={handleThemeEditionChange}
                   />
                 </section>
               </>
