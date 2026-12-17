@@ -4,10 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   EFFECT_STYLE_PRESETS,
   type EffectStyleId,
-  PALETTE_PRESETS,
-  type PaletteId,
   SETTINGS_LAYOUT_OPTIONS,
   type SettingsLayoutId,
+  THEME_EDITION_PRESETS,
+  type ThemeEditionId,
+  getThemeEditionPreset,
 } from "../../lib/preferences";
 import {
   BackupSection,
@@ -18,13 +19,13 @@ import {
 
 const DURATION_OPTIONS = [
   { value: 2, label: "2秒", desc: "極速" },
-  { value: 4, label: "4秒", desc: "輕快" },
-  { value: 6, label: "6秒", desc: "標準" },
-  { value: 8, label: "8秒", desc: "懸念" },
-  { value: 12, label: "12秒", desc: "超長" },
+  { value: 3, label: "3秒", desc: "俐落" },
+  { value: 5, label: "5秒", desc: "標準" },
+  { value: 7, label: "7秒", desc: "懸念" },
+  { value: 10, label: "10秒", desc: "典禮" },
 ] as const;
 
-type DockTabId = "effects" | "palette" | "backup";
+type DockTabId = "effects" | "edition" | "backup";
 type FloatingSheetId = "effects" | "backup" | null;
 
 export function DevEffectsSection({
@@ -143,7 +144,7 @@ export function DevStyleSwitcherBar({
   return (
     <div className={`style-switcher-bar ${compact ? "is-compact" : ""}`}>
       <div className="style-switcher-head">
-        <span className="style-switcher-label">開發模式 · 樣式切換</span>
+        <span className="style-switcher-label">開發模式 · 設定介面樣式</span>
         <div
           className="style-tag-tablist"
           role="tablist"
@@ -179,29 +180,33 @@ export function DevStyleSwitcherBar({
   );
 }
 
-export function DevPaletteTabBar({
-  palette,
-  onPaletteChange,
+export function DevEditionTabBar({
+  themeEdition,
+  spinning,
+  onThemeEditionChange,
+  onPreviewFx,
 }: {
-  palette: PaletteId;
-  onPaletteChange: (next: PaletteId) => void;
+  themeEdition: ThemeEditionId;
+  spinning: boolean;
+  onThemeEditionChange: (next: ThemeEditionId) => void;
+  onPreviewFx: () => void;
 }) {
+  const [showRationale, setShowRationale] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const ids = PALETTE_PRESETS.map((p) => p.id);
-  const activePreset =
-    PALETTE_PRESETS.find((p) => p.id === palette) ?? PALETTE_PRESETS[0];
+  const ids = THEME_EDITION_PRESETS.map((p) => p.id);
+  const activePreset = getThemeEditionPreset(themeEdition);
 
   return (
-    <div className="style-switcher-bar palette-tab-bar">
+    <div className="style-switcher-bar dev-edition-bar">
       <div className="style-switcher-head">
-        <span className="style-switcher-label">開發模式 · 色系切換</span>
+        <span className="style-switcher-label">開發模式 · UI/UX 動畫配色版本</span>
         <div
           className="style-tag-tablist"
           role="tablist"
-          aria-label="選擇五套配色方案"
+          aria-label="切換四套 UI/UX 與動畫配色版本"
         >
-          {PALETTE_PRESETS.map((preset, idx) => {
-            const active = palette === preset.id;
+          {THEME_EDITION_PRESETS.map((preset, idx) => {
+            const active = themeEdition === preset.id;
             return (
               <button
                 key={preset.id}
@@ -213,9 +218,9 @@ export function DevPaletteTabBar({
                 className="style-tag-tab palette-tab-btn"
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
-                onClick={() => onPaletteChange(preset.id)}
+                onClick={() => onThemeEditionChange(preset.id)}
                 onKeyDown={(e) =>
-                  handleTablistArrowKey(e, ids, palette, onPaletteChange, tabRefs)
+                  handleTablistArrowKey(e, ids, themeEdition, onThemeEditionChange, tabRefs)
                 }
               >
                 <span className="style-tag-badge">{preset.code}</span>
@@ -234,41 +239,85 @@ export function DevPaletteTabBar({
           })}
         </div>
       </div>
-      <p className="style-switcher-desc">{activePreset.psychology}</p>
+
+      <div className="dev-edition-meta">
+        <p className="style-switcher-desc">
+          <span className="dev-edition-tagline">
+            {activePreset.code} {activePreset.name}（{activePreset.englishName}）
+          </span>
+          {" · "}
+          {activePreset.tagline} — 適用：{activePreset.bestFor}
+        </p>
+        <div className="dev-edition-actions">
+          <button
+            type="button"
+            className="fx-preview-btn"
+            disabled={spinning}
+            onClick={onPreviewFx}
+          >
+            試放此版特效
+          </button>
+          <button
+            type="button"
+            className="dev-rationale-toggle"
+            aria-expanded={showRationale}
+            onClick={() => setShowRationale((v) => !v)}
+          >
+            {showRationale ? "收起設計理據 ▴" : "查看設計理據 ▾"}
+          </button>
+        </div>
+      </div>
+
+      {showRationale && (
+        <div className="dev-rationale-grid" role="region" aria-label="此版本設計理據">
+          <div className="dev-rationale-card">
+            <strong>UI / UX 結構</strong>
+            <p>{activePreset.rationale.uiux}</p>
+          </div>
+          <div className="dev-rationale-card">
+            <strong>配色與對比策略</strong>
+            <p>{activePreset.rationale.color}</p>
+          </div>
+          <div className="dev-rationale-card">
+            <strong>轉盤動畫與物理曲線</strong>
+            <p>{activePreset.rationale.motion}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export function DevPaletteSection({
-  palette,
-  onPaletteChange,
-}: Pick<SettingsSharedProps, "palette" | "onPaletteChange">) {
-  const paletteLabelId = useId();
+export function DevEditionSection({
+  themeEdition,
+  onThemeEditionChange,
+}: Pick<SettingsSharedProps, "themeEdition" | "onThemeEditionChange">) {
+  const editionLabelId = useId();
   return (
     <div className="settings-section-stack">
       <div>
-        <span className="field-label" id={paletteLabelId}>
-          主題配色方案
+        <span className="field-label" id={editionLabelId}>
+          UI / UX 動畫配色版本
         </span>
         <div
           className="palette-grid grid grid-cols-1 sm:grid-cols-2 gap-2"
           role="group"
-          aria-labelledby={paletteLabelId}
+          aria-labelledby={editionLabelId}
         >
-          {PALETTE_PRESETS.map((preset) => {
-            const active = palette === preset.id;
+          {THEME_EDITION_PRESETS.map((preset) => {
+            const active = themeEdition === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
                 className="palette-card"
                 aria-pressed={active}
-                onClick={() => onPaletteChange(preset.id)}
+                onClick={() => onThemeEditionChange(preset.id)}
               >
                 <span className="palette-card-top">
                   <span className="palette-name">
                     {active && <span aria-hidden="true">✓</span>}
-                    {preset.name}
+                    {preset.code} {preset.name}
                   </span>
                   <span className="palette-swatches" aria-hidden="true">
                     {preset.swatches.map((hex, index) => (
@@ -280,7 +329,7 @@ export function DevPaletteSection({
                     ))}
                   </span>
                 </span>
-                <span className="palette-desc">{preset.description}</span>
+                <span className="palette-desc">{preset.tagline}</span>
               </button>
             );
           })}
@@ -296,7 +345,7 @@ export function DevSettingsDockPanel(props: SettingsSharedProps) {
   const baseId = useId();
   const tabs: Array<{ id: DockTabId; label: string }> = [
     { id: "effects", label: "特效與節奏" },
-    { id: "palette", label: "配色方案" },
+    { id: "edition", label: "設計版本" },
     { id: "backup", label: "匯入備份" },
   ];
   const ids = tabs.map((t) => t.id);
@@ -351,10 +400,10 @@ export function DevSettingsDockPanel(props: SettingsSharedProps) {
             onSoundEnabledChange={props.onSoundEnabledChange}
           />
         )}
-        {activeTab === "palette" && (
-          <DevPaletteSection
-            palette={props.palette}
-            onPaletteChange={props.onPaletteChange}
+        {activeTab === "edition" && (
+          <DevEditionSection
+            themeEdition={props.themeEdition}
+            onThemeEditionChange={props.onThemeEditionChange}
           />
         )}
         {activeTab === "backup" && (
@@ -466,18 +515,18 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
       </div>
 
       <div className="floating-bar">
-        <div className="floating-palettes" role="group" aria-label="快速切換配色">
-          {PALETTE_PRESETS.map((preset) => {
-            const active = props.palette === preset.id;
+        <div className="floating-palettes" role="group" aria-label="快速切換設計版本">
+          {THEME_EDITION_PRESETS.map((preset) => {
+            const active = props.themeEdition === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
                 className="floating-swatch-btn"
-                aria-label={`切換為${preset.name}配色`}
+                aria-label={`切換為 ${preset.code} ${preset.name}`}
                 aria-pressed={active}
-                title={preset.name}
-                onClick={() => props.onPaletteChange(preset.id)}
+                title={`${preset.code} ${preset.name}`}
+                onClick={() => props.onThemeEditionChange(preset.id)}
               >
                 <span
                   className="floating-swatch-core"

@@ -54,16 +54,16 @@ const REST = {
   compact: { x: 184, y: 318 },
 };
 
-// Matches Washi (和紙素白) tactile enamel wheel slices
+// Matches Carnival Pop (派對遊樂) high-contrast pastel wheel slices
 const SLICES_BASE = [
-  { label: "散步", color: "#d8ebe5" },
-  { label: "電影", color: "#f3e3d1" },
-  { label: "讀書", color: "#dae5f2" },
-  { label: "料理", color: "#e7ebd5" },
-  { label: "休息", color: "#f0dce2" },
+  { label: "散步", color: "#ffd6df" },
+  { label: "電影", color: "#ffe7b3" },
+  { label: "讀書", color: "#cdeeff" },
+  { label: "料理", color: "#d3f5dc" },
+  { label: "休息", color: "#e7d9ff" },
 ];
 
-const SLICE_ADDED = { label: "單車", color: "#e2e0f0" };
+const SLICE_ADDED = { label: "單車", color: "#ffdcc4" };
 
 async function script(a: Act<DemoState>) {
   await a.wait(480);
@@ -82,7 +82,7 @@ async function script(a: Act<DemoState>) {
   await a.set({ typed: "", added: true });
   await a.wait(500);
 
-  // Beat 3: Click the center "念" hub directly -> smooth long-tail spin
+  // Beat 3: Click the center "轉" hub directly -> energetic spin
   a.mark("spin-hub");
   await a.move({ at: "hub-btn", x: 0.56, y: 0.56 });
   await a.set({ hubPressed: true });
@@ -114,7 +114,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
       poster={POSTER}
       script={script}
       theme={theme}
-      accent="#1d5c54"
+      accent="#c62e4d"
       cursor={{ at: REST, ripple: true }}
       className="pl-demo"
     >
@@ -138,7 +138,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                           />
                           <path
                             d="M 19.6 16.4 L 19.6 3.5 A 12.9 12.9 0 0 1 30.8 9.95 Z"
-                            fill="#a84e18"
+                            fill="#1e50c8"
                           />
                           <circle cx="16.5" cy="19.5" r="3.1" fill="var(--ss-surface)" />
                         </svg>
@@ -147,7 +147,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                     </div>
                     <div className="pl-demo__side-item" data-active="true">
                       <span className="pl-demo__side-dot" />
-                      <Text className="pl-demo__side-title">週末轉個念</Text>
+                      <Text className="pl-demo__side-title">週末轉轉樂</Text>
                     </div>
                     <div className="pl-demo__side-item">
                       <Bar w={10} h={10} r={5} tone={2} />
@@ -158,7 +158,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                       <Bar w={48} h={6} tone={2} />
                     </div>
                     <div className="pl-demo__side-tags">
-                      <Badge tone="accent">和紙素白</Badge>
+                      <Badge tone="accent">派對遊樂</Badge>
                       <Bar w={30} h={18} r={99} tone={2} />
                     </div>
                   </aside>
@@ -224,7 +224,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                   </div>
                 </div>
 
-                {/* Right Column: Clean-Bezel Turntable Stage with Clickable "念" Hub */}
+                {/* Right Column: Clean-Bezel Turntable Stage with Clickable "轉" Hub */}
                 <div className="pl-demo__turntable">
                   <div
                     className="pl-demo__wheel-shell"
@@ -271,7 +271,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                       data-pressed={s.hubPressed || undefined}
                       data-spinning={s.spinning || undefined}
                     >
-                      念
+                      轉
                     </div>
                   </div>
 
@@ -287,7 +287,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                         idle: (
                           <span className="pl-demo__btn-state">
                             <Icon name="play" size={13} filled />
-                            <span>轉個念</span>
+                            <span>開始轉盤</span>
                           </span>
                         ),
                         spinning: (
@@ -325,7 +325,7 @@ export function PickLoopDemo({ theme = "light" }: { theme?: Theme }) {
                 <Roll variant="fade">{s.resultOpen ? "河濱騎單車" : "等待轉動"}</Roll>
               </div>
               <div className="pl-demo__sat-meta">
-                <Badge tone="accent">煙火狂想 · 6s</Badge>
+                <Badge tone="accent">星火盛典 · 5s</Badge>
                 <Badge tone="success">1 / 6 等機率</Badge>
               </div>
             </div>

@@ -38,43 +38,36 @@ function parseLightDarkTokens(block: string): TokenMap {
   return tokens;
 }
 
-test("全站 5 套配色方案於淺色與深色模式皆通過 WCAG 2.2 AA 對比度檢核", () => {
+test("全站 4 套設計版本於淺色與深色模式皆通過 WCAG 2.2 AA 對比度檢核", () => {
   const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
   const baseTokens = parseLightDarkTokens(extractBlock(css, ":root"));
 
-  const palettes: Array<{ name: string; tokens: TokenMap }> = [
-    { name: "washi", tokens: baseTokens },
+  const editions: Array<{ name: string; tokens: TokenMap }> = [
+    { name: "craft-studio", tokens: baseTokens },
     {
-      name: "editorial",
+      name: "carnival-pop",
       tokens: {
         ...baseTokens,
-        ...parseLightDarkTokens(extractBlock(css, ':root[data-palette="editorial"]')),
+        ...parseLightDarkTokens(extractBlock(css, ':root[data-theme="carnival-pop"]')),
       },
     },
     {
-      name: "mist",
+      name: "stage-noir",
       tokens: {
         ...baseTokens,
-        ...parseLightDarkTokens(extractBlock(css, ':root[data-palette="mist"]')),
+        ...parseLightDarkTokens(extractBlock(css, ':root[data-theme="stage-noir"]')),
       },
     },
     {
-      name: "sage",
+      name: "swiss-kinetic",
       tokens: {
         ...baseTokens,
-        ...parseLightDarkTokens(extractBlock(css, ':root[data-palette="sage"]')),
-      },
-    },
-    {
-      name: "twilight",
-      tokens: {
-        ...baseTokens,
-        ...parseLightDarkTokens(extractBlock(css, ':root[data-palette="twilight"]')),
+        ...parseLightDarkTokens(extractBlock(css, ':root[data-theme="swiss-kinetic"]')),
       },
     },
   ];
 
-  for (const { name, tokens } of palettes) {
+  for (const { name, tokens } of editions) {
     for (const mode of ["light", "dark"] as const) {
       const get = (token: string) => {
         assert.ok(tokens[token], `${name} 缺少 token ${token}`);
@@ -102,6 +95,8 @@ test("全站 5 套配色方案於淺色與深色模式皆通過 WCAG 2.2 AA 對�
         ["success / surface", get("--success"), get("--surface"), 4.5],
         ["success / success-soft", get("--success"), get("--success-soft"), 4.5],
         ["control-border / surface", get("--control-border"), get("--surface"), 3.0],
+        ["check-bg / surface", get("--check-bg"), get("--surface"), 3.0],
+        ["check-fg / check-bg", get("--check-fg"), get("--check-bg"), 4.5],
         ["focus-ring / surface", get("--focus-ring"), get("--surface"), 3.0],
         ["focus-ring / bg", get("--focus-ring"), get("--bg"), 3.0],
         ["wheel-text / slice-1", get("--wheel-text"), get("--slice-1"), 4.5],
@@ -123,10 +118,13 @@ test("全站 5 套配色方案於淺色與深色模式皆通過 WCAG 2.2 AA 對�
   }
 });
 
-test("globals.css 維持 Stageshow 隔離與 meta color-scheme CSS 映射", () => {
+test("globals.css 維持 Stageshow 隔離、meta color-scheme 映射、pointer hover 與行動 RWD 保護", () => {
   const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
   assert.match(css, /:root:has\(> head > meta\[name="color-scheme"\]\[content="dark"\]\)/);
   assert.match(css, /:root:has\(> head > meta\[name="color-scheme"\]\[content="light"\]\)/);
   assert.match(css, /button:not\(:where\(\.ss-stage \*\)\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
+  assert.match(css, /width:\s*min\(100%,\s*420px/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
 });

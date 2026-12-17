@@ -1,6 +1,31 @@
 # 更新紀錄（Change Log）
 
-本文件記錄 **轉個念 · PickLoop** 各版本的功能演進、架構調整、無障礙與現代化 Web 標準優化。版本號採用語意化版本（Semantic Versioning）。
+本文件記錄 **PickLoop 轉轉樂** 各版本的功能演進、架構調整、無障礙與現代化 Web 標準優化。版本號採用語意化版本（Semantic Versioning）。
+
+---
+
+## [0.5.0] - 2026-12-16
+
+完成 **Phase 4 品牌 SEO 升級、四版本設計系統（正式版預設淺色「派對遊樂」＋深色「劇院聚光」與星火盛典特效）、介面文案與互動細節精修及行動 RWD 優化**，維持 `version: 1` 本機資料格式 100% 相容。
+
+### 品牌定位、SEO 與作者資訊（Branding & SEO）
+- **正式更名為「PickLoop 轉轉樂」（`lib/seo.ts`、`app/layout.tsx`、`app/manifest.ts`）**：將 `<title>` 調整為搜尋高權重前置結構「`線上轉盤・轉轉樂免費隨機抽籤工具 | PickLoop`」，同步更新 OG / Twitter Metadata、JSON-LD（`WebApplication` 與 `FAQPage`）、PWA Manifest、頁首標題、轉盤中央「轉」軸心與互動示範文案。
+- **Footer 作者 GitHub 連結（`app/page.tsx`、`lib/seo.ts`）**：於頁尾新增作者 GitHub 個人主頁連結（`https://github.com/ben0588`）並同步寫入 `metadata.authors` 與 JSON-LD `author` 結構化資料。
+
+### 四套設計版本與正式版雙主題（Design Editions & Motion）
+- **四套完整 UI/UX + 配色 + 旋轉物理版本（`lib/preferences.ts`、`app/globals.css`、`components/TurntableStage.tsx`）**：規劃 **V1 精工和紙（Craft Studio）**、**V2 派對遊樂（Carnival Pop）**、**V3 劇院聚光（Stage Noir）**、**V4 瑞士機能（Swiss Kinetic）**，每套皆獨立定義色彩對比、圓角／陰影層級、字體、蓄力與減速物理曲線及指針撥動節奏。
+- **正式版雙主題連動＋開發模式自由切換**：正式環境預設淺色套用 **V2 派對遊樂（`carnival-pop`）**、深色套用 **V3 劇院聚光（`stage-noir`）**，並統一搭配 **星火盛典（5s）** 特效與零 FOUC 首屏初始化腳本；開發模式（`npm run dev`）維持頂部四版本與特效獨立手動切換列及可展開「設計理據」卡片，正式建置會完整 tree-shake 移除。
+- **介面精簡與互動細節升級（`components/TurntableStage.tsx`、`components/UndoToast.tsx`、`components/WheelSidebar.tsx`、`components/WheelEditor.tsx`、`app/globals.css`、`lib/data.ts`）**：
+  - 全面移除標籤介面改以獨立轉盤命名與清單切換（維持 v1 JSON 備份欄位相容），並取消新增選項時的上方通知區塊。
+  - 精簡轉盤右側說明文案與快捷鍵提示、放大主按鈕下方與區塊間距，並重新對齊左側欄標題、輸入框、批次貼上區與選項列高度與間距。
+  - 將復原 Toast 縮短為 `3.2s`、移除 hover 暫停並精簡外觀高度；改以 `appearance: none` 與 CSS Mask 實作跟隨各主題配色的自訂 Checkbox（含 WCAG 對比與 `forced-colors` 支援）；為 `uid()` 補上非 HTTPS 區網環境的 `crypto.getRandomValues` UUID v4 回退與 `next.config.ts` `allowedDevOrigins` 設定。
+  - 將 `:hover` 動效限定於 `@media (hover: hover) and (pointer: fine)`、採用 `color-mix(in oklab, ...)`、主題化 `::selection` 與 `caret-color`，並將 `linear()` 彈簧曲線改為內聯宣告加 `cubic-bezier` 回退。
+
+### 行動裝置 RWD 檢核與優化（Mobile RWD）
+- **320px–1023px 版面與觸控精修（`app/globals.css`）**：將 `.wheel-wrap` 改為 `min(100%, 420px, max(232px, calc(100dvh - 280px)))` 消除 320px–360px 溢位風險、壓縮行動端結果卡冗餘留白讓轉盤與主鈕同屏呈現、確保觸控目標達 44×44px、於小螢幕微調派對遊樂圓角比例（`18px / 24px`），並補齊設定抽屜 `100dvh` 與 `env(safe-area-inset-bottom)` 安全區間距。
+
+### 測試覆蓋（Testing）
+- 更新 `tests/palette-contrast.test.ts`（自動驗證 4 套設計版本 × 淺／深模式 WCAG 2.2 AA 對比度含自訂 Checkbox 與 pointer hover 保護）、`tests/preferences.test.ts`、`tests/data.test.ts`、`tests/wheel-domain.test.ts` 與 `tests/seo.test.ts`，總測試數達 22 項全數通過。
 
 ---
 

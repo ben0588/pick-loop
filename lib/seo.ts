@@ -2,30 +2,34 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://pickloop.app"
 ).replace(/\/+$/, "");
 
-export const SITE_NAME = "轉個念 · PickLoop";
-export const SITE_SHORT_NAME = "轉個念";
-export const SITE_TITLE = "轉個念 · PickLoop — 免費線上隨機轉盤與決策抽籤工具";
+export const AUTHOR_HANDLE = "ben0588";
+export const AUTHOR_GITHUB_URL = "https://github.com/ben0588";
+export const REPO_GITHUB_URL = "https://github.com/ben0588/pick-loop";
+
+export const SITE_NAME = "PickLoop 轉轉樂";
+export const SITE_SHORT_NAME = "PickLoop 轉轉樂";
+export const SITE_TITLE = "線上轉盤・轉轉樂免費隨機抽籤工具 | PickLoop";
 export const SITE_DESCRIPTION =
-  "選不出來，就轉個念。免費免登入的線上隨機轉盤與抽籤工具，採用加密級等機率演算法，支援多轉盤分類、5,000 選項批次貼上、TXT/JSON 備份與手機單手操作。";
+  "免費免登入的線上轉盤與轉轉樂抽籤工具，採用加密級等機率隨機演算法，支援多轉盤分類、5,000 選項批次貼上、TXT/JSON 備份與手機單手操作。";
 
 export const SITE_KEYWORDS = [
-  "轉個念",
-  "PickLoop",
   "線上轉盤",
+  "轉轉樂",
   "隨機轉盤",
   "抽籤轉盤",
+  "免費抽獎轉盤",
   "幸運轉盤",
-  "命運轉盤",
   "今天吃什麼轉盤",
   "隨機抽選工具",
-  "免費抽獎轉盤",
+  "命運轉盤",
   "決策轉盤",
+  "PickLoop",
   "random wheel picker",
 ];
 
 export const SEO_FAQ_ITEMS = [
   {
-    question: "「轉個念 · PickLoop」的抽籤結果是公平等機率的嗎？",
+    question: "「PickLoop 轉轉樂」的抽籤結果是公平等機率的嗎？",
     answer:
       "是的。系統使用瀏覽器內建的加密安全隨機數產生器（crypto.getRandomValues）搭配無偏差拒絕採樣演算法，每個已啟用的選項都享有完全相同的中籤機率；即使超過 60 個選項以分組色塊呈現，實際抽出機率仍完全相等。",
   },
@@ -37,12 +41,12 @@ export const SEO_FAQ_ITEMS = [
   {
     question: "最多可以建立幾個轉盤與選項？支援一次貼上名單嗎？",
     answer:
-      "單一工作區最多支援 200 個獨立轉盤（可加標籤分類篩選），每個轉盤最多可容納 5,000 個選項；內建「一次貼上多個選項」功能，支援依換行、逗號、頓號或 Tab 自動切分與去重。",
+      "單一工作區最多支援 200 個獨立轉盤，每個轉盤最多可容納 5,000 個選項；內建「一次貼上多個選項」功能，支援依換行、逗號、頓號或 Tab 自動切分與去重。",
   },
   {
     question: "手機與電腦都可以使用嗎？怎麼啟動轉盤？",
     answer:
-      "支援手機、平板與桌機全尺寸響應式操作。你可以直接點擊轉盤中央的「念」軸心、點擊「轉個念」按鈕，或在電腦上按下 Ctrl / ⌘ + Enter 快捷鍵立即啟動轉盤。",
+      "支援手機、平板與桌機全尺寸響應式操作。你可以直接點擊轉盤中央的「轉」軸心、點擊「開始轉盤」按鈕，或在電腦上按下 Ctrl / ⌘ + Enter 快捷鍵立即啟動轉盤。",
   },
 ] as const;
 
@@ -51,7 +55,7 @@ export function buildStructuredDataJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebApplication" as const,
     name: SITE_NAME,
-    alternateName: ["轉個念", "PickLoop"],
+    alternateName: ["轉轉樂", "PickLoop", "PickLoop 線上轉盤"],
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     applicationCategory: "UtilitiesApplication",
@@ -59,6 +63,11 @@ export function buildStructuredDataJsonLd() {
     browserRequirements: "Requires JavaScript",
     inLanguage: "zh-Hant",
     isAccessibleForFree: true,
+    author: {
+      "@type": "Person",
+      name: AUTHOR_HANDLE,
+      url: AUTHOR_GITHUB_URL,
+    },
     image: `${SITE_URL}/og-image.png`,
     offers: {
       "@type": "Offer",
@@ -67,10 +76,10 @@ export function buildStructuredDataJsonLd() {
     },
     featureList: [
       "加密級無偏差等機率隨機抽選",
-      "多轉盤與多標籤分類管理（上限 200 轉盤）",
+      "多轉盤獨立命名與快速切換（上限 200 轉盤）",
       "單轉盤最高支援 5,000 個選項與批次貼上",
       "TXT 與 JSON 本機匯入匯出備份",
-      "點擊軸心「念」直覺轉動與煙火慶祝動畫",
+      "點擊軸心「轉」直覺啟動與慶祝動畫",
       "免註冊、純本機瀏覽器儲存保護隱私",
     ],
   };

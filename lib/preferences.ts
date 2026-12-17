@@ -1,17 +1,41 @@
 import { type StorageLike } from "./storage.ts";
 
 export type ColorSchemePreference = "light" | "dark";
-export type PaletteId = "washi" | "editorial" | "mist" | "sage" | "twilight";
+export type ThemeEditionId =
+  | "craft-studio"
+  | "carnival-pop"
+  | "stage-noir"
+  | "swiss-kinetic";
 export type EffectStyleId = "celebration" | "aurora" | "firework" | "minimal";
 export type SettingsLayoutId = "dock" | "drawer" | "floating";
 
-export type PalettePreset = {
-  id: PaletteId;
+export type SpinPhysicsProfile = {
+  windupDeg: number;
+  windupOffset: number;
+  mainEasing: string;
+  overshootDeg: number;
+  overshootOffset: number;
+  pointerKickBase: number;
+  pointerKickRange: number;
+  pointerDurationMs: number;
+  defaultDurationSeconds: number;
+};
+
+export type ThemeEditionPreset = {
+  id: ThemeEditionId;
   code: string;
   name: string;
-  description: string;
-  psychology: string;
+  englishName: string;
+  tagline: string;
+  bestFor: string;
+  defaultEffectStyle: EffectStyleId;
   swatches: readonly [string, string, string];
+  spinProfile: SpinPhysicsProfile;
+  rationale: {
+    uiux: string;
+    color: string;
+    motion: string;
+  };
 };
 
 export type EffectStylePreset = {
@@ -29,57 +53,129 @@ export type SettingsLayoutOption = {
 };
 
 export const COLOR_SCHEME_STORAGE_KEY = "pickloop:color-scheme";
-export const PALETTE_STORAGE_KEY = "pickloop:palette";
+export const THEME_EDITION_STORAGE_KEY = "pickloop:theme-edition";
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = "pickloop:sidebar-collapsed";
 export const EFFECT_STYLE_STORAGE_KEY = "pickloop:effect-style";
 export const SOUND_ENABLED_STORAGE_KEY = "pickloop:sound-enabled";
 export const SETTINGS_LAYOUT_STORAGE_KEY = "pickloop:settings-layout";
 
 export const DEFAULT_COLOR_SCHEME: ColorSchemePreference = "light";
-export const DEFAULT_PALETTE: PaletteId = "washi";
-export const DEFAULT_EFFECT_STYLE: EffectStyleId = "firework";
+export const LIGHT_THEME_EDITION: ThemeEditionId = "carnival-pop";
+export const DARK_THEME_EDITION: ThemeEditionId = "stage-noir";
+export const DEFAULT_THEME_EDITION: ThemeEditionId = LIGHT_THEME_EDITION;
+export const DEFAULT_EFFECT_STYLE: EffectStyleId = "celebration";
 export const DEFAULT_SETTINGS_LAYOUT: SettingsLayoutId = "floating";
 
-export const PALETTE_PRESETS: readonly PalettePreset[] = [
+export function getThemeEditionForColorScheme(
+  scheme: ColorSchemePreference
+): ThemeEditionId {
+  return scheme === "dark" ? DARK_THEME_EDITION : LIGHT_THEME_EDITION;
+}
+
+export const THEME_EDITION_PRESETS: readonly ThemeEditionPreset[] = [
   {
-    id: "washi",
-    code: "A",
-    name: "和紙素白",
-    description: "極簡微暖素白搭配深松青與琥珀",
-    psychology: "#F7F7F5 和紙素白清空雜訊・#1D5C54 深松青穩定思緒・視覺焦點全留給轉盤",
-    swatches: ["#1d5c54", "#a84e18", "#f7f7f5"],
+    id: "craft-studio",
+    code: "V1",
+    name: "精工和紙",
+    englishName: "Craft Studio",
+    tagline: "日常決策首選・精密儀器手感・溫潤耐看",
+    bestFor: "今天吃什麼、團隊輪值、每天打開不刺眼",
+    defaultEffectStyle: "firework",
+    swatches: ["#175b52", "#a84b14", "#f7f6f2"],
+    spinProfile: {
+      windupDeg: 7,
+      windupOffset: 0.04,
+      mainEasing: "cubic-bezier(0.08, 0.88, 0.14, 1)",
+      overshootDeg: 0,
+      overshootOffset: 1,
+      pointerKickBase: 12,
+      pointerKickRange: 10,
+      pointerDurationMs: 92,
+      defaultDurationSeconds: 5,
+    },
+    rationale: {
+      uiux: "比照 Dieter Rams 實體轉盤儀器：同心圓角（16/12/8px）、雙層柔和陰影、清晰分區的左右工作台，讓編輯名單與旋轉視覺互不搶戲。",
+      color: "和紙微暖底（#F7F6F2）消除白屏眩光；深松青（#175B52）降低選擇焦慮，暖琥珀（#A84B14）只留在指針與定案瞬間建立單一焦點。",
+      motion: "精密軸承慣性：-7° 微蓄力回拉＋極順長減速，落定時結果卡以 240ms strong ease-out 俐落浮現，日常連轉十次也不覺拖沓。",
+    },
   },
   {
-    id: "editorial",
-    code: "B",
-    name: "印泥靈光",
-    description: "米杏紙底、棗紅印記與鈷藍焦點",
-    psychology: "#EDE0D0 米杏降焦慮・#843136 棗紅給定案儀式感・#3740D7 鈷藍點燃轉念瞬間",
-    swatches: ["#3740d7", "#843136", "#ede0d0"],
+    id: "carnival-pop",
+    code: "V2",
+    name: "派對遊樂",
+    englishName: "Carnival Pop",
+    tagline: "聚會抽獎首選・膨潤大圓角・彈跳彩帶慶典",
+    bestFor: "聚餐抽獎、尾牙團康、直播互動炒熱氣氛",
+    defaultEffectStyle: "celebration",
+    swatches: ["#c62e4d", "#1e50c8", "#fff8ef"],
+    spinProfile: {
+      windupDeg: 13,
+      windupOffset: 0.055,
+      mainEasing: "cubic-bezier(0.09, 0.9, 0.16, 1)",
+      overshootDeg: 2.6,
+      overshootOffset: 0.945,
+      pointerKickBase: 16,
+      pointerKickRange: 12,
+      pointerDurationMs: 105,
+      defaultDurationSeconds: 5,
+    },
+    rationale: {
+      uiux: "採用 24px 大圓角卡片與立體厚底按鈕（按下時物理貼合），放大盤面字級與指針存在感，讓第一次開啟就能直覺感受「轉轉樂」的遊戲性。",
+      color: "奶油暖底搭珊瑚紅（#C62E4D）主按鈕與寶石藍（#1E50C8）輔助，6 色高明度糖果扇區經 WCAG AA 精算，熱鬧活潑同時保有清晰可讀性。",
+      motion: "嘉年華彈跳物理：-13° 蓄力起步＋尾段 +2.6° 撞釘回彈歸位，按鈕與結果票根導入 CSS linear() 彈簧微過衝＋3D 翻轉彩帶雙波慶祝。",
+    },
   },
   {
-    id: "mist",
-    code: "C",
-    name: "晨霧海藍",
-    description: "清透藍灰搭柔杏橘，舒緩選擇猶豫",
-    psychology: "#F2F6FA 晨霧藍緩解猶豫心率・#2453B8 靜謐理性・#B5461B 杏橘提亮揭曉驚喜",
-    swatches: ["#2453b8", "#b5461b", "#dce8f8"],
+    id: "stage-noir",
+    code: "V3",
+    name: "劇院聚光",
+    englishName: "Stage Noir",
+    tagline: "大螢幕開獎首選・奢華腕錶盤面・長尾懸念煙火",
+    bestFor: "投影機開獎、頒獎儀式、重視懸念與華麗特效",
+    defaultEffectStyle: "celebration",
+    swatches: ["#9a6608", "#3f4bd6", "#13111a"],
+    spinProfile: {
+      windupDeg: 10,
+      windupOffset: 0.05,
+      mainEasing: "cubic-bezier(0.05, 0.93, 0.09, 1)",
+      overshootDeg: 0,
+      overshootOffset: 1,
+      pointerKickBase: 14,
+      pointerKickRange: 11,
+      pointerDurationMs: 112,
+      defaultDurationSeconds: 7,
+    },
+    rationale: {
+      uiux: "襯線標題字體（Noto Serif TC）配金屬細線錶圈與雙層光環，把轉盤塑造成舞台焦點；支援「白金畫廊（淺）」與「黑曜鎏金（深）」雙劇院場景。",
+      color: "深曜石與香檳金/星夜靛拉開高明度反差，低明度寶石絲絨扇區讓高空煙火拖尾與高光掃過在舞台上對比最鮮明。",
+      motion: "頒獎拆信封節奏：7 秒長尾極緩減速（最後 2 秒像指針逐格逼近答案），搭三段式煙火連發與結果票根金屬掃光，儀式感拉滿。",
+    },
   },
   {
-    id: "sage",
-    code: "D",
-    name: "暖砂鼠尾草",
-    description: "自然植物綠與陶土暖砂，久看不累",
-    psychology: "#F6F2EB 暖砂零壓迫・#366350 鼠尾草綠低喚醒度・最適合高頻日常決策",
-    swatches: ["#366350", "#a8492d", "#e8e2d5"],
-  },
-  {
-    id: "twilight",
-    code: "E",
-    name: "暮光鎏金",
-    description: "深邃暗場舞台配香檳金與星夜藍",
-    psychology: "#131218 暗場聚光效應・#E2B362 香檳金拉滿儀式感・讓煙火與粒子特效最鮮明",
-    swatches: ["#e2b362", "#4c59db", "#1d1b24"],
+    id: "swiss-kinetic",
+    code: "V4",
+    name: "瑞士機能",
+    englishName: "Swiss Kinetic",
+    tagline: "極速抽點首選・瑞士幾何格線・零冗餘俐落制動",
+    bestFor: "課堂抽點名、Stand-up 輪序、高頻重度工具使用者",
+    defaultEffectStyle: "minimal",
+    swatches: ["#1644c4", "#c2410c", "#f4f6f9"],
+    spinProfile: {
+      windupDeg: 3,
+      windupOffset: 0.025,
+      mainEasing: "cubic-bezier(0.14, 0.85, 0.22, 1)",
+      overshootDeg: 0,
+      overshootOffset: 1,
+      pointerKickBase: 9,
+      pointerKickRange: 8,
+      pointerDurationMs: 68,
+      defaultDurationSeconds: 3,
+    },
+    rationale: {
+      uiux: "瑞士國際主義風格：俐落 8px 小圓角、1.5px 結構線取代厚重陰影（只宣告一次層級）、等寬索引數字與緊湊資訊密度，一眼掃讀大量選項。",
+      color: "冷白工程紙配國際電光藍（#1644C4）與訊號橘（#C2410C）指針，6 色像地鐵路線圖般清晰區辨，零多餘漸層干擾判讀。",
+      motion: "高頻工具節奏：3 秒極速精準制動＋140ms 介面微轉場，落定僅保留單環精準震波與扇區框線，連續抽選數十人完全不浪費等待時間。",
+    },
   },
 ] as const;
 
@@ -87,13 +183,13 @@ export const EFFECT_STYLE_PRESETS: readonly EffectStylePreset[] = [
   {
     id: "firework",
     name: "煙火狂想",
-    badge: "預設推薦",
+    badge: "劇院華麗",
     description: "三段式高空煙火連發、拖尾火花與舞台衝擊光波",
   },
   {
     id: "celebration",
     name: "星火盛典",
-    badge: "經典華麗",
+    badge: "預設推薦",
     description: "流光軌道、跨區火花、雙波 3D 翻轉彩帶與光束聚光",
   },
   {
@@ -115,7 +211,7 @@ export const SETTINGS_LAYOUT_OPTIONS: readonly SettingsLayoutOption[] = [
     id: "floating",
     tag: "樣式 1",
     name: "底部懸浮工作列",
-    summary: "底部毛玻璃快捷列一鍵切配色、特效與備份，轉盤旁零捲動操作",
+    summary: "底部毛玻璃快捷列一鍵切版本、特效與備份，轉盤旁零捲動操作",
   },
   {
     id: "drawer",
@@ -131,12 +227,19 @@ export const SETTINGS_LAYOUT_OPTIONS: readonly SettingsLayoutOption[] = [
   },
 ] as const;
 
-const VALID_PALETTES = new Set<string>(PALETTE_PRESETS.map((p) => p.id));
+const VALID_THEME_EDITIONS = new Set<string>(THEME_EDITION_PRESETS.map((p) => p.id));
 const VALID_EFFECT_STYLES = new Set<string>(EFFECT_STYLE_PRESETS.map((e) => e.id));
 const VALID_SETTINGS_LAYOUTS = new Set<string>(SETTINGS_LAYOUT_OPTIONS.map((s) => s.id));
 
-export function isValidPalette(value: unknown): value is PaletteId {
-  return typeof value === "string" && VALID_PALETTES.has(value);
+export function getThemeEditionPreset(id: ThemeEditionId): ThemeEditionPreset {
+  return (
+    THEME_EDITION_PRESETS.find((preset) => preset.id === id) ??
+    THEME_EDITION_PRESETS[0]
+  );
+}
+
+export function isValidThemeEdition(value: unknown): value is ThemeEditionId {
+  return typeof value === "string" && VALID_THEME_EDITIONS.has(value);
 }
 
 export function isValidEffectStyle(value: unknown): value is EffectStyleId {
@@ -187,18 +290,25 @@ export function writeColorSchemePreference(
   }
 }
 
-export function readPalettePreference(storage?: FullStorageLike): PaletteId {
+export function readThemeEditionOverride(storage?: FullStorageLike): ThemeEditionId | null {
   try {
-    const raw = resolveStorage(storage)?.getItem(PALETTE_STORAGE_KEY);
-    return isValidPalette(raw) ? raw : DEFAULT_PALETTE;
+    const raw = resolveStorage(storage)?.getItem(THEME_EDITION_STORAGE_KEY);
+    return isValidThemeEdition(raw) ? raw : null;
   } catch {
-    return DEFAULT_PALETTE;
+    return null;
   }
 }
 
-export function writePalettePreference(palette: PaletteId, storage?: FullStorageLike): void {
+export function readThemeEditionPreference(storage?: FullStorageLike): ThemeEditionId {
+  return readThemeEditionOverride(storage) ?? DEFAULT_THEME_EDITION;
+}
+
+export function writeThemeEditionPreference(
+  edition: ThemeEditionId,
+  storage?: FullStorageLike
+): void {
   try {
-    resolveStorage(storage)?.setItem(PALETTE_STORAGE_KEY, palette);
+    resolveStorage(storage)?.setItem(THEME_EDITION_STORAGE_KEY, edition);
   } catch {
     /* Ignore storage write restrictions. */
   }
@@ -301,7 +411,7 @@ export function applyColorSchemeToDocument(pref: ColorSchemePreference): void {
   meta.content = content;
 }
 
-export function applyPaletteToDocument(palette: PaletteId): void {
+export function applyThemeEditionToDocument(edition: ThemeEditionId): void {
   if (typeof document === "undefined") return;
-  document.documentElement.dataset.palette = palette;
+  document.documentElement.dataset.theme = edition;
 }

@@ -10,7 +10,6 @@ import {
 } from "../lib/data.ts";
 import {
   addOptionsToActiveWheel,
-  addTagToActiveWheel,
   addWheelToData,
   applyImportToData,
   computeSpinPlan,
@@ -18,10 +17,8 @@ import {
   deleteOption,
   duplicateActiveWheel,
   getActiveWheel,
-  getAllTags,
   getSpinTurnsForDuration,
   parseImportContent,
-  removeTagFromActiveWheel,
   renameActiveWheel,
   renameOption,
   serializeAllBackup,
@@ -60,18 +57,13 @@ test("新增、複製與刪除轉盤會維持 activeId 與上限不變量", () =
   assert.equal(rejected.ok, false);
 });
 
-test("轉盤名稱與標籤操作會去除空白並自動去重", () => {
+test("轉盤更名會去除空白並在留空時回退預設名稱", () => {
   let data = initialData();
   data = renameActiveWheel(data, "   ", true);
   assert.equal(getActiveWheel(data)?.name, DEFAULT_WHEEL_NAME);
 
-  data = addTagToActiveWheel(data, " 朋友聚會 ");
-  data = addTagToActiveWheel(data, "朋友聚會");
-  data = addTagToActiveWheel(data, "   ");
-  assert.deepEqual(getAllTags(data), ["週末", "朋友聚會"]);
-
-  data = removeTagFromActiveWheel(data, "週末");
-  assert.deepEqual(getActiveWheel(data)?.tags, ["朋友聚會"]);
+  data = renameActiveWheel(data, "午餐抽籤", true);
+  assert.equal(getActiveWheel(data)?.name, "午餐抽籤");
 });
 
 test("選項新增、去重、批次啟用/停用、更名與刪除正確運作", () => {

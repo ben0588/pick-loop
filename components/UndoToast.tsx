@@ -22,11 +22,10 @@ type DocumentWithAriaNotify = Document & {
 export function UndoToast({
   entry,
   suppressed,
-  durationMs = 6000,
+  durationMs = 3200,
   onUndo,
   onDismiss,
 }: UndoToastProps) {
-  const [paused, setPaused] = useState(false);
   const [liveText, setLiveText] = useState("");
   const toastRef = useRef<HTMLDivElement>(null);
   const remainingRef = useRef(durationMs);
@@ -37,7 +36,6 @@ export function UndoToast({
   // Reset countdown whenever a new undo entry arrives
   useEffect(() => {
     remainingRef.current = durationMs;
-    setPaused(false);
   }, [entry?.id, durationMs]);
 
   // Announce toast via ariaNotify() when available, falling back to pre-mounted live region
@@ -60,9 +58,9 @@ export function UndoToast({
     setLiveText(announcement);
   }, [entry, suppressed]);
 
-  // Auto-dismiss timer that pauses while hovered, focused, or suppressed
+  // Auto-dismiss timer (does not pause on hover; pauses only while suppressed by a dialog)
   useEffect(() => {
-    if (!entry || suppressed || paused) return;
+    if (!entry || suppressed) return;
 
     startedAtRef.current = Date.now();
     const timer = window.setTimeout(() => {
@@ -72,9 +70,9 @@ export function UndoToast({
     return () => {
       window.clearTimeout(timer);
       const elapsed = Date.now() - startedAtRef.current;
-      remainingRef.current = Math.max(400, remainingRef.current - elapsed);
+      remainingRef.current = Math.max(300, remainingRef.current - elapsed);
     };
-  }, [entry, suppressed, paused]);
+  }, [entry, suppressed]);
 
   const handleManualClose = () => {
     const focusInside = toastRef.current?.contains(document.activeElement);
@@ -96,14 +94,6 @@ export function UndoToast({
             key={entry.id}
             className="undo-toast"
             style={{ "--toast-duration": `${durationMs}ms` } as CSSProperties}
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-            onFocus={() => setPaused(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                setPaused(false);
-              }
-            }}
           >
             <span className="undo-toast-text">{entry.label}</span>
             <div className="undo-toast-actions">

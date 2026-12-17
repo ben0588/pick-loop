@@ -45,10 +45,6 @@ export function getActiveWheel(data: Data): Wheel | undefined {
   return data.wheels.find((w) => w.id === data.activeId);
 }
 
-export function getAllTags(data: Data): string[] {
-  return [...new Set(data.wheels.flatMap((w) => w.tags))];
-}
-
 export function updateActiveWheel(data: Data, updater: (wheel: Wheel) => Wheel): Data {
   return {
     ...data,
@@ -98,22 +94,6 @@ export function deleteActiveWheel(data: Data): Data {
 export function renameActiveWheel(data: Data, name: string, normalize = false): Data {
   const nextName = normalize ? name.trim() || DEFAULT_WHEEL_NAME : name;
   return updateActiveWheel(data, (w) => ({ ...w, name: nextName }));
-}
-
-export function addTagToActiveWheel(data: Data, rawTag: string): Data {
-  const tag = rawTag.trim();
-  if (!tag) return data;
-  return updateActiveWheel(data, (w) => ({
-    ...w,
-    tags: [...new Set([...w.tags, tag])],
-  }));
-}
-
-export function removeTagFromActiveWheel(data: Data, tag: string): Data {
-  return updateActiveWheel(data, (w) => ({
-    ...w,
-    tags: w.tags.filter((t) => t !== tag),
-  }));
 }
 
 export function addOptionsToActiveWheel(

@@ -10,7 +10,7 @@ import {
   useRef,
 } from "react";
 import { type Data, type Wheel, MAX_IMPORT_BYTES } from "../lib/data";
-import { type EffectStyleId, type PaletteId } from "../lib/preferences";
+import { type EffectStyleId, type ThemeEditionId } from "../lib/preferences";
 import {
   type ImportMode,
   type ParsedImport,
@@ -27,11 +27,11 @@ export type SettingsSharedProps = {
   dedupe: boolean;
   importMode: ImportMode;
   pendingImport: ParsedImport | null;
-  palette: PaletteId;
+  themeEdition: ThemeEditionId;
   effectStyle: EffectStyleId;
   soundEnabled: boolean;
   spinning: boolean;
-  onPaletteChange: (palette: PaletteId) => void;
+  onThemeEditionChange: (edition: ThemeEditionId) => void;
   onEffectStyleChange: (style: EffectStyleId) => void;
   onPreviewFx: () => void;
   onSoundEnabledChange: (enabled: boolean) => void;
@@ -237,7 +237,7 @@ export function BackupSection({
           </button>
         </div>
         <p className="muted">
-          JSON 保留標籤與停用狀態；TXT 包含全部選項名稱，每行一項。
+          JSON 保留完整轉盤與停用狀態；TXT 包含全部選項名稱，每行一項。
         </p>
       </div>
     </div>
