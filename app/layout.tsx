@@ -81,9 +81,9 @@ export const viewport: Viewport = {
   ],
 };
 
-const PROD_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var dark=s==="dark";var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=dark?"dark":"light";}d.dataset.theme=dark?"stage-noir":"carnival-pop";if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
+const PROD_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var dark=s==="dark";d.dataset.colorScheme=dark?"dark":"light";d.dataset.theme=dark?"stage-noir":"carnival-pop";if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
 
-const DEV_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var m=document.querySelector('head>meta[name="color-scheme"]');if(m){m.content=s==="dark"?"dark":"light";}var t=localStorage.getItem("pickloop:theme-edition");if(t==="craft-studio"||t==="carnival-pop"||t==="stage-noir"||t==="swiss-kinetic"){d.dataset.theme=t;}else{d.dataset.theme="carnival-pop";}if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
+const DEV_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem("pickloop:color-scheme");var dark=s==="dark";d.dataset.colorScheme=dark?"dark":"light";var t=localStorage.getItem("pickloop:theme-edition");if(t==="craft-studio"||t==="carnival-pop"||t==="stage-noir"||t==="swiss-kinetic"){d.dataset.theme=t;}else{d.dataset.theme="carnival-pop";}if(window.innerWidth<1024||localStorage.getItem("pickloop:sidebar-collapsed")==="1"){d.dataset.sidebarCollapsed="1";}}catch(e){}})();`;
 
 const APPEARANCE_INIT_SCRIPT =
   process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_DEV_TOOLS === "1"
@@ -96,7 +96,12 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-Hant" data-theme="carnival-pop" suppressHydrationWarning>
+    <html
+      lang="zh-Hant"
+      data-theme="carnival-pop"
+      data-color-scheme="light"
+      suppressHydrationWarning
+    >
       <head>
         <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_INIT_SCRIPT }} />

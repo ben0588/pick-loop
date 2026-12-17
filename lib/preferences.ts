@@ -402,13 +402,22 @@ export function writeSettingsLayoutPreference(
 export function applyColorSchemeToDocument(pref: ColorSchemePreference): void {
   if (typeof document === "undefined") return;
   const content = colorSchemeToMetaContent(pref);
-  let meta = document.querySelector<HTMLMetaElement>('head > meta[name="color-scheme"]');
-  if (!meta) {
-    meta = document.createElement("meta");
+  document.documentElement.dataset.colorScheme = content;
+  const metas = document.querySelectorAll<HTMLMetaElement>('head > meta[name="color-scheme"]');
+  if (metas.length === 0) {
+    const meta = document.createElement("meta");
     meta.name = "color-scheme";
+    meta.content = content;
     document.head.appendChild(meta);
+    return;
   }
-  meta.content = content;
+  metas.forEach((meta, index) => {
+    if (index === 0) {
+      meta.content = content;
+    } else {
+      meta.remove();
+    }
+  });
 }
 
 export function applyThemeEditionToDocument(edition: ThemeEditionId): void {

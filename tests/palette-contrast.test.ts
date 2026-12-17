@@ -118,13 +118,16 @@ test("全站 4 套設計版本於淺色與深色模式皆通過 WCAG 2.2 AA 對�
   }
 });
 
-test("globals.css 維持 Stageshow 隔離、meta color-scheme 映射、pointer hover 與行動 RWD 保護", () => {
+test("globals.css 維持 Stageshow 隔離、深淺模式映射、pointer hover 與行動 RWD 保護", () => {
   const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
-  assert.match(css, /:root:has\(> head > meta\[name="color-scheme"\]\[content="dark"\]\)/);
-  assert.match(css, /:root:has\(> head > meta\[name="color-scheme"\]\[content="light"\]\)/);
+  assert.match(css, /:root\[data-color-scheme="dark"\]/);
+  assert.match(css, /:root\[data-color-scheme="light"\]/);
   assert.match(css, /button:not\(:where\(\.ss-stage \*\)\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(css, /width:\s*min\(100%,\s*420px/);
   assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /\.app-shell\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-direction:\s*column;[\s\S]*?min-block-size:\s*100dvh;/);
+  assert.match(css, /\.app-frame\s*\{[\s\S]*?flex:\s*1 0 auto;/);
+  assert.match(css, /\.site-footer\s*\{[\s\S]*?flex:\s*0 0 auto;/);
 });
