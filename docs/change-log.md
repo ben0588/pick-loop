@@ -29,6 +29,10 @@
 
 ---
 
+## [Unreleased]
+### 資料保護（Storage）
+- **持久化儲存請求（`lib/storage.ts`、`lib/use-pickloop-store.ts`）**：使用者首次編輯並成功儲存後呼叫 `navigator.storage.persist()`，請瀏覽器避免因空間壓力自動清除 `pickloop:data`；已持久化時不重複請求，不支援或被拒時靜默略過。此機制不影響使用者手動清除或「關閉時清除網站資料」設定。
+---
 ## [0.4.0] - 2026-12-10
 
 完成 **Phase 3 視覺與互動大更新**，並同步整合手動深淺外觀切換與誤操作復原機制（Undo Toast），維持 `version: 1` 資料格式 100% 相容。

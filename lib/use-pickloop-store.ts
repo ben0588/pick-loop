@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Data, initialData, ssrPlaceholderData } from "./data";
-import { readData, writeData } from "./storage";
+import { readData, requestPersistentStorage, writeData } from "./storage";
 
 export type SaveState = "loading" | "pending" | "saved" | "error";
 
@@ -25,6 +25,8 @@ export function usePickLoopStorage(onRecoveryWarning: (message: string) => void)
 
   const latestData = useRef<Data>(data);
   const hydratedRef = useRef(false);
+  const loadedDataRef = useRef<Data | null>(null);
+  const persistRequestedRef = useRef(false);
   const warningRef = useRef(onRecoveryWarning);
   warningRef.current = onRecoveryWarning;
 
@@ -33,6 +35,7 @@ export function usePickLoopStorage(onRecoveryWarning: (message: string) => void)
       const loaded = readData() ?? initialData();
       setData(loaded);
       latestData.current = loaded;
+      loadedDataRef.current = loaded;
       setSaveStatus("已儲存在此瀏覽器");
       setSaveState("saved");
     } catch {
@@ -64,6 +67,12 @@ export function usePickLoopStorage(onRecoveryWarning: (message: string) => void)
         writeData(latestData.current);
         setSaveStatus("已儲存在此瀏覽器");
         setSaveState("saved");
+        // Request persistent storage after the first user edit, not on load,
+        // so browsers that prompt (Firefox) only ask once the user has data to keep.
+        if (!persistRequestedRef.current && latestData.current !== loadedDataRef.current) {
+          persistRequestedRef.current = true;
+          void requestPersistentStorage();
+        }
       } catch {
         setSaveStatus("儲存失敗，請匯出備份");
         setSaveState("error");
