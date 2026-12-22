@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initialData } from "../lib/data.ts";
-import { STORAGE_KEY, type StorageLike, readData, readRawData, writeData } from "../lib/storage.ts";
+import {
+  STORAGE_KEY,
+  type StorageLike,
+  readData,
+  readRawData,
+  requestPersistentStorage,
+  writeData,
+} from "../lib/storage.ts";
 
 function createMemoryStorage(): StorageLike {
   const store = new Map<string, string>();
@@ -32,4 +39,33 @@ test("損毀或不相容的儲存內容會拋出例外且保留原始字串", ()
 
   mem.setItem(STORAGE_KEY, JSON.stringify({ version: 99, wheels: [] }));
   assert.throws(() => readData(mem));
+});
+test("持久化儲存請求：已持久化時不再請求，未支援或失敗時回傳 false", async () => {
+  let persistCalls = 0;
+  assert.equal(
+    await requestPersistentStorage({
+      persisted: async () => true,
+      persist: async () => {
+        persistCalls++;
+        return true;
+      },
+    }),
+    true
+  );
+  assert.equal(persistCalls, 0);
+  assert.equal(
+    await requestPersistentStorage({ persisted: async () => false, persist: async () => true }),
+    true
+  );
+  assert.equal(await requestPersistentStorage({ persist: async () => false }), false);
+  assert.equal(await requestPersistentStorage(null), false);
+  assert.equal(await requestPersistentStorage({}), false);
+  assert.equal(
+    await requestPersistentStorage({
+      persist: async () => {
+        throw new Error("denied");
+      },
+    }),
+    false
+  );
 });

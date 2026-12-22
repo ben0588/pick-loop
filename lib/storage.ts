@@ -21,3 +21,24 @@ export function readData(storage?: StorageLike): Data | null {
 export function writeData(data: Data, storage?: StorageLike): void {
   resolveStorage(storage).setItem(STORAGE_KEY, JSON.stringify(data));
 }
+export type PersistManagerLike = Partial<Pick<StorageManager, "persist" | "persisted">>;
+/**
+ * Ask the browser to keep this origin's storage out of automatic eviction.
+ * Does not override user-initiated clearing (e.g. Brave "clear site data on close").
+ * Resolves to `true` when storage is (or becomes) persistent; never throws.
+ */
+export async function requestPersistentStorage(manager?: PersistManagerLike | null): Promise<boolean> {
+  const target =
+    manager !== undefined
+      ? manager
+      : typeof navigator !== "undefined"
+        ? navigator.storage
+        : undefined;
+  if (!target || typeof target.persist !== "function") return false;
+  try {
+    if (typeof target.persisted === "function" && (await target.persisted())) return true;
+    return await target.persist();
+  } catch {
+    return false;
+  }
+}
