@@ -6,10 +6,13 @@ import {
   DEFAULT_OPTION_NAME,
   DEFAULT_WHEEL_NAME,
   MAX_OPTIONS,
+  MAX_OPTION_NOTE_LENGTH,
   MAX_WHEELS,
   VALID_DURATIONS,
   makeOptions,
   makeWheel,
+  normalizeOptionNote,
+  normalizeOptionUrl,
   parseText,
   uid,
   validateData,
@@ -146,6 +149,68 @@ export function renameOption(data: Data, optionId: string, name: string, normali
     ...w,
     options: w.options.map((o) => (o.id === optionId ? { ...o, name: nextName } : o)),
   }));
+}
+
+export type OptionDetailsPatch = {
+  name?: string;
+  note?: string;
+  url?: string;
+};
+
+export function updateOptionDetails(
+  data: Data,
+  optionId: string,
+  patch: OptionDetailsPatch
+): MutationOutcome<{ option: Option }> {
+  const wheel = getActiveWheel(data);
+  if (!wheel) {
+    return { ok: false, error: "找不到目前轉盤。" };
+  }
+  const target = wheel.options.find((o) => o.id === optionId);
+  if (!target) {
+    return { ok: false, error: "找不到指定的選項。" };
+  }
+
+  let nextNote = target.note;
+  if (patch.note !== undefined) {
+    const cleaned = normalizeOptionNote(patch.note);
+    if (cleaned && cleaned.length > MAX_OPTION_NOTE_LENGTH) {
+      return {
+        ok: false,
+        error: `註解文字不可超過 ${MAX_OPTION_NOTE_LENGTH} 字。`,
+      };
+    }
+    nextNote = cleaned;
+  }
+
+  let nextUrl = target.url;
+  if (patch.url !== undefined) {
+    const normalized = normalizeOptionUrl(patch.url);
+    if (!normalized.ok) {
+      return { ok: false, error: normalized.error };
+    }
+    nextUrl = normalized.url;
+  }
+
+  const nextName =
+    patch.name !== undefined ? patch.name.trim() || DEFAULT_OPTION_NAME : target.name;
+
+  const updated: Option = {
+    id: target.id,
+    name: nextName,
+    enabled: target.enabled,
+    ...(nextNote ? { note: nextNote } : {}),
+    ...(nextUrl ? { url: nextUrl } : {}),
+  };
+
+  return {
+    ok: true,
+    option: updated,
+    data: updateActiveWheel(data, (w) => ({
+      ...w,
+      options: w.options.map((o) => (o.id === optionId ? updated : o)),
+    })),
+  };
 }
 
 export function deleteOption(data: Data, optionId: string): Data {

@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialData, parseText, randomIndex, uid, validateData } from "../lib/data.ts";
+import {
+  MAX_OPTION_NOTE_LENGTH,
+  getSafeOptionUrl,
+  initialData,
+  normalizeOptionUrl,
+  parseText,
+  randomIndex,
+  uid,
+  validateData,
+} from "../lib/data.ts";
 
 test("多行與快速分隔輸入會移除空白，重複處理由設定決定", () => {
   assert.deepEqual(parseText(" A \r\n\nB\nA ", false, true), ["A", "B"]);
@@ -40,4 +49,40 @@ test("uid 在缺少 crypto.randomUUID 的非安全環境可回退產生有效 UU
   );
   assert.equal(fallbackIds.size, 20);
   for (const id of fallbackIds) assert.match(id, uuidV4);
+});
+test("選項註解與外部連結支援 v1 JSON 往返、自動補齊 https 與安全協定驗證", () => {
+  const normalizedDomain = normalizeOptionUrl("example.com/menu?a=1");
+  assert.equal(normalizedDomain.ok, true);
+  if (normalizedDomain.ok) {
+    assert.equal(normalizedDomain.url, "https://example.com/menu?a=1");
+  }
+  assert.equal(normalizeOptionUrl("   ").ok, true);
+  assert.equal(normalizeOptionUrl("javascript:alert(1)").ok, false);
+  assert.equal(normalizeOptionUrl("data:text/html,hi").ok, false);
+  assert.equal(normalizeOptionUrl("not a url").ok, false);
+  assert.equal(getSafeOptionUrl("javascript:alert(1)"), undefined);
+  assert.equal(getSafeOptionUrl("https://maps.google.com/?q=ramen"), "https://maps.google.com/?q=ramen");
+
+  const data = initialData();
+  data.wheels[0].options[0].note = "招牌豚骨\n步行 5 分鐘";
+  data.wheels[0].options[0].url = "https://example.com/ramen";
+  const roundTripped = validateData(JSON.parse(JSON.stringify(data)));
+  assert.deepEqual(roundTripped, data);
+
+  // Empty note/url strings in imported JSON are cleanly omitted
+  const withBlanks = structuredClone(data);
+  withBlanks.wheels[0].options[1].note = "   ";
+  withBlanks.wheels[0].options[1].url = "   ";
+  const cleaned = validateData(withBlanks);
+  assert.equal("note" in cleaned.wheels[0].options[1], false);
+  assert.equal("url" in cleaned.wheels[0].options[1], false);
+
+  // Reject unsafe URL protocol or oversized note
+  const badUrl = structuredClone(data);
+  badUrl.wheels[0].options[0].url = "javascript:alert(1)";
+  assert.throws(() => validateData(badUrl));
+
+  const longNote = structuredClone(data);
+  longNote.wheels[0].options[0].note = "字".repeat(MAX_OPTION_NOTE_LENGTH + 1);
+  assert.throws(() => validateData(longNote));
 });

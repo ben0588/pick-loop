@@ -118,11 +118,10 @@ test("全站 4 套設計版本於淺色與深色模式皆通過 WCAG 2.2 AA 對�
   }
 });
 
-test("globals.css 維持 Stageshow 隔離、深淺模式映射、pointer hover 與行動 RWD 保護", () => {
+test("globals.css 維持深淺模式映射、高對比、pointer hover 與行動 RWD 保護", () => {
   const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
   assert.match(css, /:root\[data-color-scheme="dark"\]/);
   assert.match(css, /:root\[data-color-scheme="light"\]/);
-  assert.match(css, /button:not\(:where\(\.ss-stage \*\)\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(css, /width:\s*min\(100%,\s*420px/);

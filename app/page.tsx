@@ -4,16 +4,16 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../components/BrandLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { OptionEditDialog } from "../components/OptionEditDialog";
 import {
   SettingsDrawer,
   type SettingsSharedProps,
 } from "../components/SettingsExperience";
-import { ShowcaseDrawer } from "../components/ShowcaseDrawer";
 import { TurntableStage } from "../components/TurntableStage";
 import { UndoToast } from "../components/UndoToast";
 import { WheelEditor } from "../components/WheelEditor";
 import { WheelSidebar } from "../components/WheelSidebar";
-import { type Data, type Option, makeWheel } from "../lib/data";
+import { DEFAULT_OPTION_NAME, type Data, type Option, makeWheel } from "../lib/data";
 import {
   AUTHOR_GITHUB_URL,
   AUTHOR_HANDLE,
@@ -67,6 +67,7 @@ import {
   setAllOptionsEnabled,
   setSpinDuration,
   toggleOptionEnabled,
+  updateOptionDetails,
 } from "../lib/wheel-domain";
 
 // Compile-time constant: active automatically in `next dev` (or explicit NEXT_PUBLIC_DEV_TOOLS=1),
@@ -175,6 +176,7 @@ export default function Home() {
   const [importMode, setImportMode] = useState<ImportMode>("new");
   const [pendingImport, setPendingImport] = useState<ParsedImport | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
+  const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
 
   // Undo toast snapshot state
   const undoIdRef = useRef(0);
@@ -195,12 +197,6 @@ export default function Home() {
   const [motionReady, setMotionReady] = useState(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState(true);
   const [loadingStatusText, setLoadingStatusText] = useState("");
-
-  // Stageshow interactive demo controls (lazy-mounted once opened so close animates smoothly)
-  const [showDemo, setShowDemo] = useState(false);
-  const [demoMounted, setDemoMounted] = useState(false);
-  const [demoRun, setDemoRun] = useState(0);
-  const [demoThemeOverride, setDemoThemeOverride] = useState<"light" | "dark" | null>(null);
   const [faqOpen, setFaqOpen] = useState(false);
 
   const handleRecoveryWarning = useCallback((warning: string) => {
@@ -319,16 +315,14 @@ export default function Home() {
   // Dismiss notice banner or undo toast on Escape when no modal dialog is open
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pendingConfirm && !drawerOpen) {
+      if (event.key === "Escape" && !pendingConfirm && !drawerOpen && !editingOptionId) {
         if (undoSnapshot) setUndoSnapshot(null);
         if (message) setMessage("");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, message, pendingConfirm, undoSnapshot]);
-
-  const demoTheme = demoThemeOverride ?? colorScheme;
+  }, [drawerOpen, editingOptionId, message, pendingConfirm, undoSnapshot]);
 
   const handleToggleColorScheme = () => {
     const next: ColorSchemePreference = colorScheme === "light" ? "dark" : "light";
@@ -340,7 +334,6 @@ export default function Home() {
       setThemeEdition(nextEdition);
       applyThemeEditionToDocument(nextEdition);
     }
-    setDemoThemeOverride(null);
   };
 
   const handleThemeEditionChange = (next: ThemeEditionId) => {
@@ -393,14 +386,6 @@ export default function Home() {
     }
   };
 
-  const handleToggleDemo = () => {
-    setShowDemo((prev) => {
-      const next = !prev;
-      if (next) setDemoMounted(true);
-      return next;
-    });
-  };
-
   const queueUndo = (label: string, previousData: Data) => {
     undoIdRef.current += 1;
     setUndoSnapshot({
@@ -412,6 +397,10 @@ export default function Home() {
 
   const wheel = getActiveWheel(data);
   const enabled = wheel?.options.filter((o) => o.enabled) ?? [];
+  const editingOption =
+    editingOptionId && wheel
+      ? wheel.options.find((o) => o.id === editingOptionId) ?? null
+      : null;
 
   const clearResult = () => {
     setResult("");
@@ -420,6 +409,7 @@ export default function Home() {
 
   const resetEditorTransient = () => {
     clearResult();
+    setEditingOptionId(null);
     setPage(0);
     setSearchQuery("");
     setBulk("");
@@ -428,8 +418,10 @@ export default function Home() {
 
   const handleUndo = () => {
     if (!undoSnapshot) return;
+    if (undoSnapshot.previousData.activeId !== data.activeId) {
+      clearResult();
+    }
     setData(undoSnapshot.previousData);
-    clearResult();
     setUndoSnapshot(null);
     setMessage("已復原剛才的操作。");
   };
@@ -475,7 +467,9 @@ export default function Home() {
       setMessage(outcome.error);
       return false;
     }
-    clearResult();
+    if (outcome.addedCount > 0) {
+      clearResult();
+    }
     setData(outcome.data);
     setMessage("");
     return true;
@@ -512,12 +506,20 @@ export default function Home() {
     setSpinning(false);
   };
 
-  const handleDisableResult = (optionId: string, optionName: string) => {
-    const snapshot = data;
-    clearResult();
-    setData(toggleOptionEnabled(data, optionId, false));
+  const handleSaveOptionDetails = (
+    optionId: string,
+    values: { name: string; note: string; url: string }
+  ): string | null => {
+    const outcome = updateOptionDetails(data, optionId, values);
+    if (!outcome.ok) {
+      return outcome.error;
+    }
+    setData(outcome.data);
+    if (resultId === optionId) {
+      setResult(outcome.option.name);
+    }
     setMessage("");
-    queueUndo(`已暫時停用「${optionName}」。`, snapshot);
+    return null;
   };
 
   const confirmDialogConfig =
@@ -635,17 +637,6 @@ export default function Home() {
             <span className="hidden lg:inline">{sidebarCollapsed ? "展開編輯欄" : "專注模式"}</span>
           </button>
 
-          <button
-            type="button"
-            className="header-pill-btn"
-            aria-expanded={showDemo}
-            onClick={handleToggleDemo}
-          >
-            <span className="demo-dot" aria-hidden="true" />
-            <span className="hidden sm:inline">{showDemo ? "收起操作示範" : "互動操作示範"}</span>
-            <span className="sm:hidden">{showDemo ? "收起示範" : "示範"}</span>
-          </button>
-
           {effectiveLayout === "drawer" && (
             <button
               type="button"
@@ -716,17 +707,6 @@ export default function Home() {
             />
           </div>
         )}
-
-        <ShowcaseDrawer
-          open={showDemo}
-          mounted={demoMounted}
-          theme={demoTheme}
-          runKey={demoRun}
-          onToggleTheme={() =>
-            setDemoThemeOverride(demoTheme === "light" ? "dark" : "light")
-          }
-          onReplay={() => setDemoRun((n) => n + 1)}
-        />
 
         {saveState === "error" && !storageBlocked && (
           <div className="notice" role="alert">
@@ -820,7 +800,6 @@ export default function Home() {
                     })
                   }
                   onRenameWheel={(name, normalize) => {
-                    clearResult();
                     setData((d) =>
                       d ? renameActiveWheel(d, name, normalize) : d
                     );
@@ -829,7 +808,6 @@ export default function Home() {
                   onSetAllEnabled={(nextEnabled) => {
                     const snapshot = data;
                     const total = wheel.options.length;
-                    clearResult();
                     setData(setAllOptionsEnabled(data, nextEnabled));
                     if (!nextEnabled && total > 0) {
                       setMessage("");
@@ -837,19 +815,23 @@ export default function Home() {
                     }
                   }}
                   onToggleOption={(optionId) => {
-                    clearResult();
                     setData((d) => (d ? toggleOptionEnabled(d, optionId) : d));
                   }}
                   onRenameOption={(optionId, name, normalize) => {
-                    clearResult();
                     setData((d) =>
                       d ? renameOption(d, optionId, name, normalize) : d
                     );
+                    if (resultId === optionId && normalize) {
+                      setResult(name.trim() || DEFAULT_OPTION_NAME);
+                    }
                   }}
+                  onEditOption={(optionId) => setEditingOptionId(optionId)}
                   onDeleteOption={(optionId, remainingFilteredCount) => {
                     const removed = wheel.options.find((o) => o.id === optionId);
                     const snapshot = data;
-                    clearResult();
+                    if (editingOptionId === optionId) {
+                      setEditingOptionId(null);
+                    }
                     setData(deleteOption(data, optionId));
                     if (page > 0 && remainingFilteredCount <= page * 50) {
                       setPage(page - 1);
@@ -882,13 +864,12 @@ export default function Home() {
             spinning={spinning}
             result={result}
             resultId={resultId}
-            shortcutBlocked={Boolean(pendingConfirm) || drawerOpen}
+            shortcutBlocked={Boolean(pendingConfirm) || drawerOpen || Boolean(editingOption)}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={handleExpandSidebar}
             onSpinStart={handleSpinStart}
             onSpinFinish={handleSpinFinish}
             onSpinEnd={handleSpinEnd}
-            onDisableResult={handleDisableResult}
           />
         </div>
 
@@ -1017,9 +998,15 @@ export default function Home() {
 
       <UndoToast
         entry={undoSnapshot ? { id: undoSnapshot.id, label: undoSnapshot.label } : null}
-        suppressed={Boolean(pendingConfirm) || drawerOpen}
+        suppressed={Boolean(pendingConfirm) || drawerOpen || Boolean(editingOption)}
         onUndo={handleUndo}
         onDismiss={() => setUndoSnapshot(null)}
+      />
+
+      <OptionEditDialog
+        option={editingOption}
+        onSave={handleSaveOptionDetails}
+        onClose={() => setEditingOptionId(null)}
       />
 
       <ConfirmDialog

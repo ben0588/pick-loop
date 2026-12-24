@@ -27,6 +27,7 @@ import {
   setAllOptionsEnabled,
   setSpinDuration,
   toggleOptionEnabled,
+  updateOptionDetails,
 } from "../lib/wheel-domain.ts";
 
 test("新增、複製與刪除轉盤會維持 activeId 與上限不變量", () => {
@@ -185,4 +186,51 @@ test("轉盤旋轉幾何計算對齊目標扇區中心點且單調遞增", () =>
   const base = initialData();
   assert.equal(setSpinDuration(base, 8).settings.duration, 8);
   assert.equal(setSpinDuration(base, 12).settings.duration, 12);
+});
+
+test("更新選項註解與連結會驗證網址並於複製與 JSON 匯入匯出中保留", () => {
+  const base = initialData();
+  const targetId = getActiveWheel(base)!.options[0].id;
+
+  const rejected = updateOptionDetails(base, targetId, {
+    name: "拉麵名店",
+    note: "必點叉燒",
+    url: "javascript:void(0)",
+  });
+  assert.equal(rejected.ok, false);
+
+  const updated = updateOptionDetails(base, targetId, {
+    name: " 拉麵名店 ",
+    note: "  必點叉燒\r\n建議 11:30 到  ",
+    url: "example.com/ramen",
+  });
+  assert.equal(updated.ok, true);
+  if (!updated.ok) return;
+
+  assert.equal(updated.option.name, "拉麵名店");
+  assert.equal(updated.option.note, "必點叉燒\n建議 11:30 到");
+  assert.equal(updated.option.url, "https://example.com/ramen");
+
+  // Duplicate preserves note and url
+  const dup = duplicateActiveWheel(updated.data);
+  assert.equal(dup.ok, true);
+  if (!dup.ok) return;
+  assert.equal(dup.wheel.options[0].note, "必點叉燒\n建議 11:30 到");
+  assert.equal(dup.wheel.options[0].url, "https://example.com/ramen");
+
+  // JSON backup + import preserves note and url
+  const json = serializeAllBackup(updated.data);
+  const parsed = parseImportContent("backup.json", json, { separated: false, dedupe: true });
+  assert.equal(parsed.wheels[0].options[0].note, "必點叉燒\n建議 11:30 到");
+  assert.equal(parsed.wheels[0].options[0].url, "https://example.com/ramen");
+
+  // Clearing note and url omits optional fields cleanly
+  const cleared = updateOptionDetails(updated.data, targetId, {
+    note: "   ",
+    url: "",
+  });
+  assert.equal(cleared.ok, true);
+  if (!cleared.ok) return;
+  assert.equal("note" in cleared.option, false);
+  assert.equal("url" in cleared.option, false);
 });

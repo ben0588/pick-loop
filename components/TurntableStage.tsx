@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { type Option, type Wheel, randomIndex } from "../lib/data";
+import { type Option, type Wheel, getSafeOptionUrl, randomIndex } from "../lib/data";
 import {
   type EffectStyleId,
   type ThemeEditionId,
@@ -13,6 +13,7 @@ import {
   computeSpinPlan,
   getSpinTurnsForDuration,
 } from "../lib/wheel-domain";
+import { CopyLinkButton } from "./CopyLinkButton";
 import { TurntableCanvasFx, type TurntableFxHandle } from "./TurntableCanvasFx";
 
 const SLICE_COLORS = [
@@ -61,7 +62,6 @@ export type TurntableStageProps = {
   onSpinStart: () => void;
   onSpinFinish: (winner: Option) => void;
   onSpinEnd: () => void;
-  onDisableResult: (optionId: string, optionName: string) => void;
 };
 
 export function TurntableStage({
@@ -81,11 +81,11 @@ export function TurntableStage({
   onSpinStart,
   onSpinFinish,
   onSpinEnd,
-  onDisableResult,
 }: TurntableStageProps) {
   const uid = useId().replace(/:/g, "");
   const clipId = `disc-clip-${uid}`;
   const sheenId = `wheel-sheen-${uid}`;
+  const pointerGradId = `pointer-grad-${uid}`;
 
   const discRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<SVGSVGElement>(null);
@@ -359,6 +359,11 @@ export function TurntableStage({
   const count = Math.min(enabled.length, MAX_RENDERED_SLICES);
   const hasSettledResult = Boolean(result && !spinning);
   const canSpin = enabled.length > 0 && !spinning;
+  const settledOption =
+    resultId && wheel ? wheel.options.find((o) => o.id === resultId) : undefined;
+  const displayResult = settledOption?.name || result;
+  const resultNote = settledOption?.note;
+  const safeResultUrl = getSafeOptionUrl(settledOption?.url);
 
   const buildSlicePath = (index: number, radius = SLICE_RADIUS) => {
     const a = (index * 2 * Math.PI) / count - Math.PI / 2;
@@ -595,15 +600,23 @@ export function TurntableStage({
           />
         </svg>
 
-        <svg ref={pointerRef} className="pointer" viewBox="0 0 34 44" aria-hidden="true">
+        <svg ref={pointerRef} className="pointer" viewBox="0 0 34 46" aria-hidden="true">
+          <defs>
+            <linearGradient id={pointerGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="var(--accent-bright)" />
+              <stop offset="55%" stopColor="var(--accent)" />
+              <stop offset="100%" stopColor="var(--accent-solid-end)" />
+            </linearGradient>
+          </defs>
           <path
-            d="M17 42L4.2 12.2C2.8 8.9 5.2 5 8.8 5H25.2C28.8 5 31.2 8.9 29.8 12.2L17 42Z"
-            fill="var(--seal-solid)"
+            d="M17 44L4.4 13.4C2.8 9.5 5.6 5 9.8 5H24.2C28.4 5 31.2 9.5 29.6 13.4L17 44Z"
+            fill={`url(#${pointerGradId})`}
             stroke="var(--surface)"
-            strokeWidth="2"
+            strokeWidth="2.4"
             strokeLinejoin="round"
           />
-          <circle cx="17" cy="12.5" r="4" fill="var(--surface)" />
+          <circle cx="17" cy="13.5" r="4.6" fill="var(--surface)" />
+          <circle cx="17" cy="13.5" r="2.1" fill="var(--accent)" />
         </svg>
 
         {/* Interactive Center "轉" Hub Trigger */}
@@ -647,16 +660,45 @@ export function TurntableStage({
                   {liveTicker}
                 </strong>
               )}
-              {result && !spinning && <strong>{result}</strong>}
+              {result && !spinning && <strong>{displayResult}</strong>}
+              {result && !spinning && resultNote && (
+                <p className="result-note">{resultNote}</p>
+              )}
             </div>
-            {result && resultId && wheel && (
+            {result && !spinning && safeResultUrl && (
               <div className="result-actions">
-                <button
-                  type="button"
-                  onClick={() => onDisableResult(resultId, result)}
-                >
-                  本輪暫時停用此項
-                </button>
+                <div className="link-split-pill" role="group" aria-label="選項連結操作">
+                  <a
+                    href={safeResultUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link-split-open"
+                  >
+                    <svg
+                      className="btn-icon"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M11 4.5h4.5V9M15.2 4.8L9.5 10.5M14.5 11.5v3a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4.5 14.5v-7A1.5 1.5 0 0 1 6 6h3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>連結</span>
+                    <span className="visually-hidden">（另開新分頁）</span>
+                  </a>
+                  <span className="link-split-divider" aria-hidden="true" />
+                  <CopyLinkButton
+                    url={safeResultUrl}
+                    label="複製連結"
+                    iconOnly
+                    className="link-split-copy"
+                  />
+                </div>
               </div>
             )}
           </div>

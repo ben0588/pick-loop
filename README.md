@@ -35,14 +35,13 @@ npm start          # 啟動正式環境伺服器
 ### 轉盤與選項管理
 - **多轉盤與標籤分類**：支援建立、改名、複製、刪除轉盤，以及多標籤分類與篩選。
 - **彈性新增選項**：支援 Enter 逐項新增、多行批次貼上（可選逗號／頓號／Tab 分隔）、即時預覽、略過空白與可選移除重複。
-- **高效清單操作**：支援單筆編輯／刪除／暫時停用、一鍵「全部啟用／全部停用」、超過 8 項自動顯示即時搜尋列，以及每頁 50 項分頁。
+- **高效清單與細節設定**：支援單筆改名／停用／刪除、編輯彈窗設定選項註解文字與外部連結（另開新分頁／複製連結）、一鍵「全部啟用／全部停用」、超過 8 項自動顯示即時搜尋列（可搜名稱與註解），以及每頁 50 項分頁。
 - **匯入與備份**：支援 `.txt` / `.json` 檔案匯入前預覽確認（新建轉盤或合併至目前轉盤）；支援全部轉盤 JSON、目前轉盤 JSON、目前選項 TXT 匯出。
 
 ### 派對遊樂轉盤舞台與抽選機制
 - **公平隨機演算法**：使用 `crypto.getRandomValues` 拒絕採樣（Rejection Sampling）確保無偏差等機率抽選。
 - **派對遊樂（Carnival Pop）正式版視覺與物理**：奶油暖底搭珊瑚紅與寶石藍雙焦點、6 色高明度糖果扇區（淺／深雙模式皆通過 WCAG 2.2 AA 檢核）、立體觸感按壓主按鈕、`-13°` 蓄力起步＋尾段 `+2.6°` 撞釘微過衝歸位、即時指針撥動、Canvas 2D「星火盛典」雙波 3D 翻轉彩帶與 Web Audio 即時合成撥針／揭曉音效；16 項以上改用序號、60 項以上改以 60 扇區分組色塊呈現（機率仍完全相同）。
-- **專注模式與快捷操作**：桌面與平板寬度可一鍵切換「專注模式」收合左側編輯欄並放大置中轉盤；點擊中央「轉」軸心或按 `Ctrl / ⌘ + Enter`（相容中文輸入法組字狀態）即可開轉；抽中後可一鍵「本輪暫時停用此項」，誤刪選項／轉盤或全部停用亦提供 6 秒「復原」提示列。
-- **Stageshow 動態產品導覽**：頂部一鍵展開自動腳本互動示範（採 `next/dynamic` 按需載入），支援深淺色舞台切換、重播與 `prefers-reduced-motion` 靜態海報幀。
+- **專注模式與快捷操作**：桌面與平板寬度可一鍵切換「專注模式」收合左側編輯欄並放大置中轉盤；點擊中央「轉」軸心或按 `Ctrl / ⌘ + Enter`（相容中文輸入法組字狀態）即可開轉；抽中後會於結果卡顯示註解文字與右下角「連結／複製」操作，誤刪選項／轉盤或全部停用亦提供復原提示列。
 
 ### 現代 Web 標準、行動 RWD 與無障礙（WCAG 2.2 AA）
 - **原生 `<dialog>` 確認視窗與滑出設定抽屜**：刪除轉盤、覆蓋儲存保護與設定抽屜皆採原生 Top Layer `<dialog>`，具備背景 `inert`、焦點限制與回傳、`closedby="any"` 點擊背景關閉（含 Fallback）與 `overscroll-behavior: contain` 捲動隔離。
@@ -68,15 +67,15 @@ pick-loop/
 ├── components/
 │   ├── BrandLogo.tsx           # 品牌向量標誌
 │   ├── ConfirmDialog.tsx       # 原生 <dialog> 確認視窗（Top Layer + Fallback）
+│   ├── CopyLinkButton.tsx      # 非同步剪貼簿複製按鈕（支援純圖示與狀態氣泡）
+│   ├── OptionEditDialog.tsx    # 原生 <dialog> 選項細節編輯視窗（註解與外部連結）
 │   ├── TurntableStage.tsx      # 轉盤舞台、版本旋轉物理、指針撥動節奏與結果票根
 │   ├── TurntableCanvasFx.tsx   # 高幀率 Canvas 2D 彩帶、極光與煙火慶祝特效層
 │   ├── SettingsExperience.tsx  # 正式版右側滑出設定抽屜（音效開關與 TXT/JSON 匯入備份）
-│   ├── UndoToast.tsx           # 無障礙 6 秒復原提示列（聚焦暫停、ariaNotify + Live Region）
-│   ├── WheelSidebar.tsx        # 左側轉盤清單與標籤篩選面板
+│   ├── UndoToast.tsx           # 無障礙復原提示列（ariaNotify + Live Region）
+│   ├── WheelSidebar.tsx        # 左側轉盤清單面板
 │   ├── WheelEditor.tsx         # 轉盤編輯、批次貼上、搜尋與分頁選項清單
-│   ├── ShowcaseDrawer.tsx      # 延遲載入的 Stageshow 互動導覽抽屜
-│   ├── dev/DevWorkbench.tsx    # 僅開發模式載入的 4 版本 Tab 切換列與 3 種設定介面預覽工具
-│   └── stageshow/              # PickLoopDemo 腳本與 Stageshow 元件套件
+│   └── dev/DevWorkbench.tsx    # 僅開發模式載入的 4 版本 Tab 切換列與 3 種設定介面預覽工具
 ├── lib/
 │   ├── data.ts                 # 資料結構（v1）、上限常數、驗證、文字解析與無偏差隨機索引
 │   ├── wheel-domain.ts         # 純函式領域模組（轉盤／選項操作、匯入匯出、旋轉幾何計算）
@@ -115,4 +114,3 @@ pick-loop/
 - [計畫清單（docs/plan.md）](./docs/plan.md)
 - [領域術語表（GLOSSARY.md）](./GLOSSARY.md)
 - [Agent 開發指南（AGENTS.md）](./AGENTS.md)
-- [Stageshow 導覽排練紀錄（components/stageshow/REHEARSAL.md）](./components/stageshow/REHEARSAL.md)

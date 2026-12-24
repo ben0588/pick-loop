@@ -1,4 +1,10 @@
-export type Option = { id: string; name: string; enabled: boolean };
+export type Option = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  note?: string;
+  url?: string;
+};
 export type Wheel = { id: string; name: string; tags: string[]; options: Option[] };
 export type SpinDuration = 2 | 4 | 6 | 8 | 12;
 export type Data = { version: 1; wheels: Wheel[]; activeId: string; settings: { duration: number } };
@@ -6,6 +12,8 @@ export type Data = { version: 1; wheels: Wheel[]; activeId: string; settings: { 
 export const MAX_WHEELS = 200;
 export const MAX_OPTIONS = 5000;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+export const MAX_OPTION_NOTE_LENGTH = 500;
+export const MAX_OPTION_URL_LENGTH = 2048;
 export const VALID_DURATIONS: readonly SpinDuration[] = [2, 4, 6, 8, 12];
 export const DEFAULT_DURATION: SpinDuration = 6;
 export const DEFAULT_WHEEL_NAME = "未命名轉盤";
@@ -88,6 +96,66 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z\d+.-]*:/;
+
+export type NormalizedOptionUrlResult =
+  | { ok: true; url?: string }
+  | { ok: false; error: string };
+
+export function normalizeOptionNote(raw: string): string | undefined {
+  const normalized = raw.replace(/\r\n?/g, "\n").trim();
+  return normalized ? normalized : undefined;
+}
+
+export function normalizeOptionUrl(raw: string): NormalizedOptionUrlResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, url: undefined };
+  }
+  if (trimmed.length > MAX_OPTION_URL_LENGTH) {
+    return {
+      ok: false,
+      error: `連結長度不可超過 ${MAX_OPTION_URL_LENGTH.toLocaleString()} 字元。`,
+    };
+  }
+  if (/\s/.test(trimmed)) {
+    return { ok: false, error: "連結不可包含空白字元，請輸入完整網址。" };
+  }
+
+  const hasScheme = URL_SCHEME_PATTERN.test(trimmed);
+  if (hasScheme && !/^https?:/i.test(trimmed)) {
+    return { ok: false, error: "僅支援 http:// 或 https:// 開頭的網址。" };
+  }
+
+  const candidate = hasScheme ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, error: "請輸入有效的網址，例如 https://example.com。" };
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { ok: false, error: "僅支援 http:// 或 https:// 開頭的網址。" };
+  }
+
+  const hostname = parsed.hostname;
+  const isValidHost =
+    hostname === "localhost" ||
+    (hostname.includes(".") && !hostname.startsWith(".") && !hostname.endsWith("."));
+  if (!hostname || !isValidHost) {
+    return { ok: false, error: "請輸入包含完整網域的網址，例如 https://example.com。" };
+  }
+
+  return { ok: true, url: parsed.href };
+}
+
+export function getSafeOptionUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  const result = normalizeOptionUrl(url);
+  return result.ok ? result.url : undefined;
+}
+
 export function validateData(value: unknown): Data {
   if (!record(value) || value.version !== 1 || !Array.isArray(value.wheels)) {
     throw new Error("不支援的 JSON 格式或資料版本，請使用 PickLoop 匯出的備份。");
@@ -119,12 +187,41 @@ export function validateData(value: unknown): Data {
         !o.id ||
         optionIds.has(o.id) ||
         typeof o.name !== "string" ||
-        typeof o.enabled !== "boolean"
+        typeof o.enabled !== "boolean" ||
+        (o.note !== undefined && typeof o.note !== "string") ||
+        (o.url !== undefined && typeof o.url !== "string")
       ) {
         throw new Error("選項資料格式錯誤。");
       }
       optionIds.add(o.id);
-      return { id: o.id, name: o.name.trim() || DEFAULT_OPTION_NAME, enabled: o.enabled };
+
+      const next: Option = {
+        id: o.id,
+        name: o.name.trim() || DEFAULT_OPTION_NAME,
+        enabled: o.enabled,
+      };
+
+      if (typeof o.note === "string") {
+        const cleanedNote = normalizeOptionNote(o.note);
+        if (cleanedNote) {
+          if (cleanedNote.length > MAX_OPTION_NOTE_LENGTH) {
+            throw new Error(`選項註解不可超過 ${MAX_OPTION_NOTE_LENGTH} 字。`);
+          }
+          next.note = cleanedNote;
+        }
+      }
+
+      if (typeof o.url === "string") {
+        const normalizedUrl = normalizeOptionUrl(o.url);
+        if (!normalizedUrl.ok) {
+          throw new Error("選項連結格式錯誤。");
+        }
+        if (normalizedUrl.url) {
+          next.url = normalizedUrl.url;
+        }
+      }
+
+      return next;
     });
     return {
       id: w.id,

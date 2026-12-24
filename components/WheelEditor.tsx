@@ -24,6 +24,7 @@ export type WheelEditorProps = {
   onSetAllEnabled: (enabled: boolean) => void;
   onToggleOption: (optionId: string) => void;
   onRenameOption: (optionId: string, name: string, normalize?: boolean) => void;
+  onEditOption: (optionId: string) => void;
   onDeleteOption: (optionId: string, remainingFilteredCount: number) => void;
 };
 
@@ -48,6 +49,7 @@ export function WheelEditor({
   onSetAllEnabled,
   onToggleOption,
   onRenameOption,
+  onEditOption,
   onDeleteOption,
 }: WheelEditorProps) {
   const manageRef = useRef<HTMLDetailsElement>(null);
@@ -78,7 +80,10 @@ export function WheelEditor({
   const preview = parseText(bulk, separated, dedupe);
   const query = searchQuery.trim().toLowerCase();
   const filteredOptions = wheel.options.filter(
-    (o) => !query || o.name.toLowerCase().includes(query)
+    (o) =>
+      !query ||
+      o.name.toLowerCase().includes(query) ||
+      (o.note ? o.note.toLowerCase().includes(query) : false)
   );
   const totalPages = Math.max(1, Math.ceil(filteredOptions.length / 50));
 
@@ -270,32 +275,75 @@ export function WheelEditor({
       )}
 
       <div className="option-list">
-        {filteredOptions.slice(page * 50, page * 50 + 50).map((o, i) => (
-          <div className={`option ${!o.enabled ? "off" : ""}`} key={o.id}>
-            <span className="option-index" aria-hidden="true">
-              {String(page * 50 + i + 1).padStart(2, "0")}
-            </span>
-            <input
-              type="checkbox"
-              aria-label={`啟用 ${o.name}`}
-              checked={o.enabled}
-              onChange={() => onToggleOption(o.id)}
-            />
-            <input
-              aria-label={`選項 ${page * 50 + i + 1}`}
-              value={o.name}
-              onChange={(e) => onRenameOption(o.id, e.target.value, false)}
-              onBlur={() => onRenameOption(o.id, o.name, true)}
-            />
-            <button
-              type="button"
-              aria-label={`刪除選項 ${o.name}`}
-              onClick={() => onDeleteOption(o.id, filteredOptions.length - 1)}
-            >
-              ×
-            </button>
-          </div>
-        ))}
+        {filteredOptions.slice(page * 50, page * 50 + 50).map((o, i) => {
+          const hasNote = Boolean(o.note);
+          const hasUrl = Boolean(o.url);
+          const hasMeta = hasNote || hasUrl;
+          const editHint =
+            hasNote && hasUrl
+              ? "已設定註解與連結，點擊編輯"
+              : hasNote
+              ? "已設定註解，點擊編輯"
+              : hasUrl
+              ? "已設定連結，點擊編輯"
+              : "編輯註解與連結";
+
+          return (
+            <div className={`option ${!o.enabled ? "off" : ""}`} key={o.id}>
+              <span className="option-index" aria-hidden="true">
+                {String(page * 50 + i + 1).padStart(2, "0")}
+              </span>
+              <input
+                type="checkbox"
+                aria-label={`啟用 ${o.name}`}
+                checked={o.enabled}
+                onChange={() => onToggleOption(o.id)}
+              />
+              <input
+                aria-label={`選項 ${page * 50 + i + 1}`}
+                value={o.name}
+                onChange={(e) => onRenameOption(o.id, e.target.value, false)}
+                onBlur={() => onRenameOption(o.id, o.name, true)}
+              />
+              <button
+                type="button"
+                className="option-edit-btn"
+                data-has-meta={hasMeta || undefined}
+                aria-label={
+                  hasMeta
+                    ? `編輯選項 ${o.name}（${hasNote && hasUrl ? "已設定註解與連結" : hasNote ? "已設定註解" : "已設定連結"}）`
+                    : `編輯選項 ${o.name} 的註解與連結`
+                }
+                title={editHint}
+                onClick={() => onEditOption(o.id)}
+              >
+                <svg
+                  className="option-edit-icon"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M13.8 3.7a1.85 1.85 0 0 1 2.6 2.6L7.6 15.1l-3.6.9.9-3.6 8.9-8.7Z"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {hasMeta && <span className="option-meta-dot" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                className="option-delete-btn"
+                aria-label={`刪除選項 ${o.name}`}
+                onClick={() => onDeleteOption(o.id, filteredOptions.length - 1)}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
 
         {!wheel.options.length && (
           <p className="muted empty-copy">還沒有選項，先加幾個想法吧。</p>
