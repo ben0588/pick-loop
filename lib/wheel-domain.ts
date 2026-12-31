@@ -22,13 +22,28 @@ export type MutationOutcome<T extends object = object> =
   | ({ ok: true; data: Data } & T)
   | { ok: false; error: string };
 
-export type ImportMode = "new" | "append";
+export type ImportMode = "new" | "append" | "replace";
 
 export type ParsedImport = {
   fileName: string;
   wheels: Wheel[];
   duration: number | null;
   totalOptions: number;
+};
+
+export type ImportAnalysis = {
+  fileName: string;
+  currentWheelCount: number;
+  currentTotalOptions: number;
+  incomingWheelCount: number;
+  incomingTotalOptions: number;
+  incomingWheelNames: string[];
+  duplicateWheelNames: string[];
+  newWheelNames: string[];
+  canAdd: boolean;
+  addError?: string;
+  resultingWheelCountIfAdd: number;
+  resultingWheelCountIfReplace: number;
 };
 
 export type SpinPlan = {
@@ -262,6 +277,51 @@ export function parseImportContent(
   };
 }
 
+export function analyzeImportAgainstData(
+  data: Data,
+  payload: ParsedImport
+): ImportAnalysis {
+  const existingNames = new Set(data.wheels.map((w) => w.name.trim()));
+  const duplicateSeen = new Set<string>();
+  const duplicateWheelNames: string[] = [];
+  const newWheelNames: string[] = [];
+  const incomingWheelNames: string[] = [];
+
+  for (const w of payload.wheels) {
+    const normalized = w.name.trim() || DEFAULT_WHEEL_NAME;
+    incomingWheelNames.push(normalized);
+    if (existingNames.has(normalized)) {
+      if (!duplicateSeen.has(normalized)) {
+        duplicateSeen.add(normalized);
+        duplicateWheelNames.push(normalized);
+      }
+    } else {
+      newWheelNames.push(normalized);
+    }
+  }
+
+  const currentWheelCount = data.wheels.length;
+  const currentTotalOptions = data.wheels.reduce((sum, w) => sum + w.options.length, 0);
+  const incomingWheelCount = payload.wheels.length;
+  const resultingWheelCountIfAdd = currentWheelCount + incomingWheelCount;
+  const canAdd = resultingWheelCountIfAdd <= MAX_WHEELS;
+
+  return {
+    fileName: payload.fileName,
+    currentWheelCount,
+    currentTotalOptions,
+    incomingWheelCount,
+    incomingTotalOptions: payload.totalOptions,
+    incomingWheelNames,
+    duplicateWheelNames,
+    newWheelNames,
+    canAdd,
+    ...(canAdd ? {} : { addError: `加入後將超過上限（最多 ${MAX_WHEELS} 個轉盤）。` }),
+    resultingWheelCountIfAdd,
+    resultingWheelCountIfReplace: incomingWheelCount,
+  };
+}
+
 export function applyImportToData(
   data: Data,
   payload: ParsedImport,
@@ -292,6 +352,27 @@ export function applyImportToData(
         ...w,
         options: [...w.options, ...additions],
       })),
+    };
+  }
+
+  if (mode === "replace") {
+    if (payload.wheels.length > MAX_WHEELS) {
+      return { ok: false, error: `匯入後超過 ${MAX_WHEELS} 個轉盤。` };
+    }
+    const copies = payload.wheels.map((w) => ({
+      ...w,
+      id: uid(),
+      tags: [...w.tags],
+      options: w.options.map((o) => ({ ...o, id: uid() })),
+    }));
+    return {
+      ok: true,
+      data: {
+        ...data,
+        wheels: copies,
+        activeId: copies[0].id,
+        settings: payload.duration === null ? data.settings : { duration: payload.duration },
+      },
     };
   }
 

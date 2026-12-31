@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type DragEvent,
   type KeyboardEvent,
   type MutableRefObject,
   type ReactNode,
@@ -8,25 +9,20 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from "react";
-import { type Data, type Wheel, MAX_IMPORT_BYTES } from "../lib/data";
+import { type Data, MAX_IMPORT_BYTES } from "../lib/data";
 import { type EffectStyleId, type ThemeEditionId } from "../lib/preferences";
 import {
-  type ImportMode,
   type ParsedImport,
   parseImportContent,
   serializeAllBackup,
-  serializeOptionsTxt,
-  serializeWheelBackup,
 } from "../lib/wheel-domain";
 
 export type SettingsSharedProps = {
   data: Data;
-  wheel: Wheel | undefined;
   separated: boolean;
   dedupe: boolean;
-  importMode: ImportMode;
-  pendingImport: ParsedImport | null;
   themeEdition: ThemeEditionId;
   effectStyle: EffectStyleId;
   soundEnabled: boolean;
@@ -35,9 +31,7 @@ export type SettingsSharedProps = {
   onEffectStyleChange: (style: EffectStyleId) => void;
   onPreviewFx: () => void;
   onSoundEnabledChange: (enabled: boolean) => void;
-  onImportModeChange: (mode: ImportMode) => void;
-  onPendingImportChange: (payload: ParsedImport | null) => void;
-  onConfirmImport: () => void;
+  onImportFileParsed: (payload: ParsedImport) => void;
   onDurationChange: (duration: number) => void;
   onDownload: (fileName: string, content: string, mimeType: string) => void;
   onMessage: (message: string) => void;
@@ -99,31 +93,21 @@ export function SoundToggleRow({
 
 export function BackupSection({
   data,
-  wheel,
   separated,
   dedupe,
-  importMode,
-  pendingImport,
-  onImportModeChange,
-  onPendingImportChange,
-  onConfirmImport,
+  onImportFileParsed,
   onDownload,
   onMessage,
 }: Pick<
   SettingsSharedProps,
   | "data"
-  | "wheel"
   | "separated"
   | "dedupe"
-  | "importMode"
-  | "pendingImport"
-  | "onImportModeChange"
-  | "onPendingImportChange"
-  | "onConfirmImport"
+  | "onImportFileParsed"
   | "onDownload"
   | "onMessage"
 >) {
-  const modeLabelId = useId();
+  const [dragging, setDragging] = useState(false);
 
   const handleFileChange = async (file?: File) => {
     if (!file) return;
@@ -134,40 +118,46 @@ export function BackupSection({
     try {
       const text = await file.text();
       const parsed = parseImportContent(file.name, text, { separated, dedupe });
-      onPendingImportChange(parsed);
       onMessage("");
+      onImportFileParsed(parsed);
     } catch (error) {
       onMessage(error instanceof Error ? error.message : "檔案讀取失敗。");
+    }
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    if (!dragging) setDragging(true);
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLLabelElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDragging(false);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void handleFileChange(file);
     }
   };
 
   return (
     <div className="settings-section-stack">
       <div>
-        <span className="field-label" id={modeLabelId}>
-          匯入檔案
-        </span>
-        <div className="segmented-group segmented-two" role="group" aria-labelledby={modeLabelId}>
-          <button
-            type="button"
-            aria-pressed={importMode === "new"}
-            onClick={() => onImportModeChange("new")}
-          >
-            建立新轉盤
-          </button>
-          <button
-            type="button"
-            disabled={!wheel}
-            aria-pressed={importMode === "append"}
-            onClick={() => onImportModeChange("append")}
-          >
-            加入目前轉盤
-          </button>
-        </div>
-
-        <label className="file-dropzone">
-          <span className="file-dropzone-title">選擇 TXT 或 JSON 檔案</span>
-          <span className="muted">支援 5 MB 以內的 PickLoop 備份檔或純文字選項清單</span>
+        <span className="field-label">匯入檔案</span>
+        <label
+          className="file-dropzone"
+          data-dragging={dragging || undefined}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <span className="file-dropzone-title">選擇或拖曳 JSON / TXT 檔案</span>
+          <span className="muted">上傳後將先與現有轉盤比對分析，再決定覆蓋全部或單純加入（上限 5 MB）</span>
           <input
             type="file"
             accept=".txt,.json"
@@ -177,67 +167,23 @@ export function BackupSection({
             }}
           />
         </label>
-
-        {pendingImport && (
-          <div className="import-preview">
-            <p>
-              <strong>{pendingImport.fileName}</strong>：{pendingImport.wheels.length} 個轉盤、
-              {pendingImport.totalOptions} 個選項
-            </p>
-            <div className="import-preview-actions">
-              <button type="button" className="primary-solid" onClick={onConfirmImport}>
-                確認匯入
-              </button>
-              <button type="button" onClick={() => onPendingImportChange(null)}>
-                取消
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div>
         <span className="field-label">匯出備份</span>
-        <div className="export-buttons grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="export-buttons export-buttons-single">
           <button
             type="button"
+            className="export-primary-btn"
             onClick={() =>
               onDownload("pickloop-backup.json", serializeAllBackup(data), "application/json")
             }
           >
-            全部轉盤 JSON
-          </button>
-          <button
-            type="button"
-            disabled={!wheel}
-            onClick={() =>
-              wheel &&
-              onDownload(
-                "pickloop-wheel.json",
-                serializeWheelBackup(data, wheel),
-                "application/json"
-              )
-            }
-          >
-            目前轉盤 JSON
-          </button>
-          <button
-            type="button"
-            disabled={!wheel}
-            onClick={() =>
-              wheel &&
-              onDownload(
-                "pickloop-options.txt",
-                serializeOptionsTxt(wheel),
-                "text/plain;charset=utf-8"
-              )
-            }
-          >
-            目前選項 TXT
+            匯出全部轉盤（JSON）
           </button>
         </div>
         <p className="muted">
-          JSON 保留完整轉盤與停用狀態；TXT 包含全部選項名稱，每行一項。
+          單一 JSON 備份檔會完整保留所有轉盤、選項、停用狀態與註解連結。
         </p>
       </div>
     </div>
@@ -372,14 +318,9 @@ export function SettingsDrawer({
             <h3>資料匯入與備份</h3>
             <BackupSection
               data={props.data}
-              wheel={props.wheel}
               separated={props.separated}
               dedupe={props.dedupe}
-              importMode={props.importMode}
-              pendingImport={props.pendingImport}
-              onImportModeChange={props.onImportModeChange}
-              onPendingImportChange={props.onPendingImportChange}
-              onConfirmImport={props.onConfirmImport}
+              onImportFileParsed={props.onImportFileParsed}
               onDownload={props.onDownload}
               onMessage={props.onMessage}
             />

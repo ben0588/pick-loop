@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "../components/BrandLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ImportAnalysisDialog } from "../components/ImportAnalysisDialog";
 import { OptionEditDialog } from "../components/OptionEditDialog";
 import {
   SettingsDrawer,
@@ -53,14 +54,13 @@ import {
 import { readRawData } from "../lib/storage";
 import { usePickLoopStorage } from "../lib/use-pickloop-store";
 import {
-  type ImportMode,
   type ParsedImport,
   addOptionsToActiveWheel,
   addWheelToData,
+  analyzeImportAgainstData,
   applyImportToData,
   deleteActiveWheel,
   deleteOption,
-  duplicateActiveWheel,
   getActiveWheel,
   renameActiveWheel,
   renameOption,
@@ -173,7 +173,6 @@ export default function Home() {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState("");
   const [resultId, setResultId] = useState("");
-  const [importMode, setImportMode] = useState<ImportMode>("new");
   const [pendingImport, setPendingImport] = useState<ParsedImport | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
@@ -315,14 +314,20 @@ export default function Home() {
   // Dismiss notice banner or undo toast on Escape when no modal dialog is open
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pendingConfirm && !drawerOpen && !editingOptionId) {
+      if (
+        event.key === "Escape" &&
+        !pendingConfirm &&
+        !pendingImport &&
+        !drawerOpen &&
+        !editingOptionId
+      ) {
         if (undoSnapshot) setUndoSnapshot(null);
         if (message) setMessage("");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, editingOptionId, message, pendingConfirm, undoSnapshot]);
+  }, [drawerOpen, editingOptionId, message, pendingConfirm, pendingImport, undoSnapshot]);
 
   const handleToggleColorScheme = () => {
     const next: ColorSchemePreference = colorScheme === "light" ? "dark" : "light";
@@ -377,13 +382,6 @@ export default function Home() {
       }
       return next;
     });
-  };
-
-  const handleExpandSidebar = () => {
-    setSidebarCollapsed(false);
-    if (isDesktopViewport) {
-      writeSidebarCollapsed(false);
-    }
   };
 
   const queueUndo = (label: string, previousData: Data) => {
@@ -441,16 +439,6 @@ export default function Home() {
     resetEditorTransient();
   };
 
-  const handleDuplicateWheel = () => {
-    const outcome = duplicateActiveWheel(data);
-    if (!outcome.ok) {
-      setMessage(outcome.error);
-      return;
-    }
-    setData(outcome.data);
-    resetEditorTransient();
-  };
-
   const handleDeleteWheelConfirmed = () => {
     const deletedName = wheel?.name || "轉盤";
     const snapshot = data;
@@ -475,21 +463,27 @@ export default function Home() {
     return true;
   };
 
-  const handleConfirmImport = () => {
+  const handleImportDecision = (mode: "new" | "replace") => {
     if (!pendingImport) return;
-    const outcome = applyImportToData(data, pendingImport, importMode, { dedupe });
+    const snapshot = data;
+    const importedWheelCount = pendingImport.wheels.length;
+    const outcome = applyImportToData(data, pendingImport, mode, { dedupe });
     if (!outcome.ok) {
       setMessage(outcome.error);
+      setPendingImport(null);
       return;
     }
     setData(outcome.data);
-    if (importMode === "new") {
-      resetEditorTransient();
-    } else {
-      clearResult();
-    }
+    resetEditorTransient();
     setPendingImport(null);
-    setMessage("匯入完成。");
+    setDrawerOpen(false);
+    setMessage("");
+    queueUndo(
+      mode === "replace"
+        ? `已覆蓋全部轉盤（共 ${importedWheelCount} 個）。`
+        : `已加入 ${importedWheelCount} 個轉盤。`,
+      snapshot
+    );
   };
 
   const handleSpinStart = () => {
@@ -565,15 +559,14 @@ export default function Home() {
     ? effectStyle
     : DEFAULT_EFFECT_STYLE;
   const effectiveDuration = IS_DEV_TOOLS_ENABLED ? data.settings.duration : 5;
-  const activeEditionColor = getThemeEditionPreset(effectiveThemeEdition).swatches[0];
+  const importAnalysis = pendingImport
+    ? analyzeImportAgainstData(data, pendingImport)
+    : null;
 
   const sharedSettingsProps: SettingsSharedProps = {
     data,
-    wheel,
     separated,
     dedupe,
-    importMode,
-    pendingImport,
     themeEdition: effectiveThemeEdition,
     effectStyle,
     soundEnabled,
@@ -582,9 +575,7 @@ export default function Home() {
     onEffectStyleChange: handleEffectStyleChange,
     onPreviewFx: handlePreviewFx,
     onSoundEnabledChange: handleSoundEnabledChange,
-    onImportModeChange: setImportMode,
-    onPendingImportChange: setPendingImport,
-    onConfirmImport: handleConfirmImport,
+    onImportFileParsed: setPendingImport,
     onDurationChange: (duration) =>
       setData((d) => (d ? setSpinDuration(d, duration) : d)),
     onDownload: download,
@@ -614,80 +605,75 @@ export default function Home() {
             <p className="brand-subtitle hidden sm:block">選不出來，就轉一下。</p>
           </div>
         </div>
-        <div className="header-controls flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            className="header-pill-btn"
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="workspace-editor"
-            onClick={handleToggleSidebar}
-          >
-            <svg
-              className="btn-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              aria-hidden="true"
-            >
-              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
-              <path d="M8 3.5v13" />
-            </svg>
-            <span className="lg:hidden">{sidebarCollapsed ? "編輯選項" : "收起編輯"}</span>
-            <span className="hidden lg:inline">{sidebarCollapsed ? "展開編輯欄" : "專注模式"}</span>
-          </button>
-
+        <div className="header-controls flex items-center gap-2">
           {effectiveLayout === "drawer" && (
             <button
               type="button"
-              className="header-pill-btn header-settings-btn"
+              className="header-icon-btn"
+              aria-label="開啟設定"
+              title="設定"
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
             >
-              {IS_DEV_TOOLS_ENABLED ? (
-                <span
-                  className="header-palette-dot"
-                  style={{ backgroundColor: activeEditionColor }}
-                  aria-hidden="true"
-                />
-              ) : (
-                <svg
-                  className="btn-icon"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  aria-hidden="true"
-                >
-                  <circle cx="10" cy="10" r="2.6" />
-                  <path
-                    d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )}
-              <span>設定</span>
+              <svg
+                className="btn-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           )}
 
           <button
             type="button"
-            className="header-pill-btn theme-toggle-btn"
+            className="header-icon-btn"
             aria-label={colorScheme === "light" ? "切換至深色模式" : "切換至淺色模式"}
+            title={colorScheme === "light" ? "切換至深色模式" : "切換至淺色模式"}
             aria-pressed={colorScheme === "dark"}
             onClick={handleToggleColorScheme}
           >
             {colorScheme === "light" ? (
-              <svg className="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                <circle cx="10" cy="10" r="3.5" />
-                <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" strokeLinecap="round" />
+              <svg
+                className="btn-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
               </svg>
             ) : (
-              <svg className="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                <path d="M15.6 12.8A6.5 6.5 0 0 1 7.2 4.4a6.5 6.5 0 1 0 8.4 8.4Z" strokeLinejoin="round" />
+              <svg
+                className="btn-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
             )}
-            <span className="hidden sm:inline">{colorScheme === "light" ? "淺色" : "深色"}</span>
           </button>
         </div>
       </header>
@@ -792,7 +778,6 @@ export default function Home() {
                   onDedupeChange={setDedupe}
                   onSearchQueryChange={setSearchQuery}
                   onPageChange={setPage}
-                  onDuplicateWheel={handleDuplicateWheel}
                   onRequestDeleteWheel={() =>
                     setPendingConfirm({
                       kind: "delete-wheel",
@@ -864,9 +849,14 @@ export default function Home() {
             spinning={spinning}
             result={result}
             resultId={resultId}
-            shortcutBlocked={Boolean(pendingConfirm) || drawerOpen || Boolean(editingOption)}
+            shortcutBlocked={
+              Boolean(pendingConfirm) ||
+              Boolean(pendingImport) ||
+              drawerOpen ||
+              Boolean(editingOption)
+            }
             sidebarCollapsed={sidebarCollapsed}
-            onExpandSidebar={handleExpandSidebar}
+            onToggleSidebar={handleToggleSidebar}
             onSpinStart={handleSpinStart}
             onSpinFinish={handleSpinFinish}
             onSpinEnd={handleSpinEnd}
@@ -881,9 +871,18 @@ export default function Home() {
             onClick={() => setFaqOpen((v) => !v)}
           >
             <span>關於 PickLoop 轉轉樂 · 常見問題與公平性說明</span>
-            <span className="bulk-chevron" aria-hidden="true">
-              ▾
-            </span>
+            <svg
+              className="bulk-chevron"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 7.5 10 13l5.5-5.5" />
+            </svg>
           </button>
           <div
             className="collapsible-curtain"
@@ -998,7 +997,12 @@ export default function Home() {
 
       <UndoToast
         entry={undoSnapshot ? { id: undoSnapshot.id, label: undoSnapshot.label } : null}
-        suppressed={Boolean(pendingConfirm) || drawerOpen || Boolean(editingOption)}
+        suppressed={
+          Boolean(pendingConfirm) ||
+          Boolean(pendingImport) ||
+          drawerOpen ||
+          Boolean(editingOption)
+        }
         onUndo={handleUndo}
         onDismiss={() => setUndoSnapshot(null)}
       />
@@ -1007,6 +1011,14 @@ export default function Home() {
         option={editingOption}
         onSave={handleSaveOptionDetails}
         onClose={() => setEditingOptionId(null)}
+      />
+
+      <ImportAnalysisDialog
+        payload={pendingImport}
+        analysis={importAnalysis}
+        onChooseAdd={() => handleImportDecision("new")}
+        onChooseReplace={() => handleImportDecision("replace")}
+        onCancel={() => setPendingImport(null)}
       />
 
       <ConfirmDialog

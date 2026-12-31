@@ -263,7 +263,19 @@ export function DevEditionTabBar({
             aria-expanded={showRationale}
             onClick={() => setShowRationale((v) => !v)}
           >
-            {showRationale ? "收起設計理據 ▴" : "查看設計理據 ▾"}
+            <span>{showRationale ? "收起設計理據" : "查看設計理據"}</span>
+            <svg
+              className="bulk-chevron"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 7.5 10 13l5.5-5.5" />
+            </svg>
           </button>
         </div>
       </div>
@@ -409,14 +421,9 @@ export function DevSettingsDockPanel(props: SettingsSharedProps) {
         {activeTab === "backup" && (
           <BackupSection
             data={props.data}
-            wheel={props.wheel}
             separated={props.separated}
             dedupe={props.dedupe}
-            importMode={props.importMode}
-            pendingImport={props.pendingImport}
-            onImportModeChange={props.onImportModeChange}
-            onPendingImportChange={props.onPendingImportChange}
-            onConfirmImport={props.onConfirmImport}
+            onImportFileParsed={props.onImportFileParsed}
             onDownload={props.onDownload}
             onMessage={props.onMessage}
           />
@@ -498,14 +505,9 @@ export function DevSettingsFloatingBar(props: SettingsSharedProps) {
             ) : (
               <BackupSection
                 data={props.data}
-                wheel={props.wheel}
                 separated={props.separated}
                 dedupe={props.dedupe}
-                importMode={props.importMode}
-                pendingImport={props.pendingImport}
-                onImportModeChange={props.onImportModeChange}
-                onPendingImportChange={props.onPendingImportChange}
-                onConfirmImport={props.onConfirmImport}
+                onImportFileParsed={props.onImportFileParsed}
                 onDownload={props.onDownload}
                 onMessage={props.onMessage}
               />
