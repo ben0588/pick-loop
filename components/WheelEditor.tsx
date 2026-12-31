@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { type Wheel, parseText } from "../lib/data";
 
 export type WheelEditorProps = {
@@ -17,7 +17,6 @@ export type WheelEditorProps = {
   onDedupeChange: (value: boolean) => void;
   onSearchQueryChange: (value: string) => void;
   onPageChange: (page: number) => void;
-  onDuplicateWheel: () => void;
   onRequestDeleteWheel: () => void;
   onRenameWheel: (name: string, normalize?: boolean) => void;
   onAddNames: (names: string[]) => boolean;
@@ -42,7 +41,6 @@ export function WheelEditor({
   onDedupeChange,
   onSearchQueryChange,
   onPageChange,
-  onDuplicateWheel,
   onRequestDeleteWheel,
   onRenameWheel,
   onAddNames,
@@ -52,29 +50,8 @@ export function WheelEditor({
   onEditOption,
   onDeleteOption,
 }: WheelEditorProps) {
-  const manageRef = useRef<HTMLDetailsElement>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const bulkPanelId = useId();
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const details = manageRef.current;
-      if (details?.open && !details.contains(event.target as Node)) {
-        details.open = false;
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && manageRef.current?.open) {
-        manageRef.current.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
 
   const enabledCount = wheel.options.filter((o) => o.enabled).length;
   const preview = parseText(bulk, separated, dedupe);
@@ -91,30 +68,30 @@ export function WheelEditor({
     <section className="panel">
       <div className="section-heading">
         <h2>編輯轉盤</h2>
-        <details className="manage" ref={manageRef}>
-          <summary>管理</summary>
-          <div className="manage-actions">
-            <button
-              type="button"
-              onClick={() => {
-                onDuplicateWheel();
-                if (manageRef.current) manageRef.current.open = false;
-              }}
-            >
-              複製轉盤
-            </button>
-            <button
-              type="button"
-              className="danger"
-              onClick={() => {
-                if (manageRef.current) manageRef.current.open = false;
-                onRequestDeleteWheel();
-              }}
-            >
-              刪除轉盤
-            </button>
-          </div>
-        </details>
+        <button
+          type="button"
+          className="panel-icon-btn danger"
+          aria-label={`刪除轉盤「${wheel.name}」`}
+          title="刪除轉盤"
+          onClick={onRequestDeleteWheel}
+        >
+          <svg
+            className="btn-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 6h18" />
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+          </svg>
+        </button>
       </div>
 
       <label className="field-label" htmlFor="wheel-name">
@@ -163,9 +140,18 @@ export function WheelEditor({
           onClick={() => setBulkOpen((v) => !v)}
         >
           <span>一次貼上多個選項</span>
-          <span className="bulk-chevron" aria-hidden="true">
-            ▾
-          </span>
+          <svg
+            className="bulk-chevron"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4.5 7.5 10 13l5.5-5.5" />
+          </svg>
         </button>
         <div
           id={bulkPanelId}
@@ -192,7 +178,7 @@ export function WheelEditor({
                   checked={separated}
                   onChange={(e) => onSeparatedChange(e.target.checked)}
                 />
-                同時依逗號、頓號、Tab 分隔（也適用 TXT 匯入）
+                <span>同時依逗號、頓號或 Tab 分隔</span>
               </label>
               <label className="check">
                 <input
@@ -200,7 +186,7 @@ export function WheelEditor({
                   checked={dedupe}
                   onChange={(e) => onDedupeChange(e.target.checked)}
                 />
-                移除重複選項（也適用逐項新增與檔案合併）
+                <span>自動移除重複選項</span>
               </label>
               <p className="muted">
                 空白行會自動略過 · 預覽 {preview.length} 個選項

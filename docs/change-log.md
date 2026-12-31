@@ -5,6 +5,12 @@
 ---
 
 ## [Unreleased]
+### 介面精簡、深色模式調和與匯入分析流程（UI/UX & Backup）
+- **純圖示頁首與輪盤左側專注模式切換（`app/page.tsx`、`components/TurntableStage.tsx`、`app/globals.css`）**：將頁首右上角控制項統一為純圖示按鈕（齒輪「設定」與太陽／月亮「深淺切換」），並將「專注模式」切換鈕移至轉盤卡片左上側，操作更貼近側欄收合方向。
+- **深色模式主按鈕色階調和（`app/globals.css`、`tests/palette-contrast.test.ts`）**：新增 `--accent-solid-ink` 語意 Token，將深色版「劇院聚光」的「開始轉盤」按鈕、旋轉中軸心與主要按鈕由藍紫改為與指針一致的香檳金漸層（`#e8bc66` → `#d4a243`）搭深曜石字（`#19161f`），全數維持 WCAG 2.2 AA 對比度檢核通過。
+- **編輯面板精簡與視覺統一（`components/WheelEditor.tsx`、`app/page.tsx`、`components/dev/DevWorkbench.tsx`、`app/globals.css`）**：移除「編輯轉盤」右上角「管理」下拉選單，改為單一刪除圖示按鈕並保留原生 `<dialog>` 二次確認；全站所有展開／收合圖示統一改為寬版上下箭頭（Chevron）；精簡「一次貼上多個選項」兩個核取方塊文案並改為單行不換行顯示。
+- **上傳分析匯入彈窗與單一 JSON 備份匯出（`lib/wheel-domain.ts`、`components/ImportAnalysisDialog.tsx`、`components/SettingsExperience.tsx`、`lib/seo.ts`、`tests/wheel-domain.test.ts`）**：設定抽屜改為單一 JSON／TXT 檔案上傳區（支援拖曳），上傳後以 `analyzeImportAgainstData()` 與現有轉盤比對數量、同名轉盤與上限，並透過原生 `<dialog>` 彈窗讓使用者選擇「單純加入」或「覆蓋全部轉盤」（皆支援 Undo Toast 復原）；匯出備份精簡為單一「匯出全部轉盤（JSON）」按鈕。
+
 ### 資料保護（Storage）
 - **持久化儲存請求（`lib/storage.ts`、`lib/use-pickloop-store.ts`）**：使用者首次編輯並成功儲存後呼叫 `navigator.storage.persist()`，請瀏覽器避免因空間壓力自動清除 `pickloop:data`；已持久化時不重複請求，不支援或被拒時靜默略過。此機制不影響使用者手動清除或「關閉時清除網站資料」設定。
 ---

@@ -58,7 +58,7 @@ export type TurntableStageProps = {
   resultId: string;
   shortcutBlocked: boolean;
   sidebarCollapsed: boolean;
-  onExpandSidebar: () => void;
+  onToggleSidebar: () => void;
   onSpinStart: () => void;
   onSpinFinish: (winner: Option) => void;
   onSpinEnd: () => void;
@@ -77,7 +77,7 @@ export function TurntableStage({
   resultId,
   shortcutBlocked,
   sidebarCollapsed,
-  onExpandSidebar,
+  onToggleSidebar,
   onSpinStart,
   onSpinFinish,
   onSpinEnd,
@@ -382,20 +382,54 @@ export function TurntableStage({
       data-fx-style={effectStyle}
       aria-labelledby="turntable-heading"
     >
+      <button
+        type="button"
+        className="stage-focus-toggle"
+        aria-expanded={!sidebarCollapsed}
+        aria-controls="workspace-editor"
+        aria-label={
+          sidebarCollapsed
+            ? "展開左側編輯欄"
+            : "切換至專注模式（收合左側編輯欄）"
+        }
+        title={sidebarCollapsed ? "展開編輯欄" : "專注模式（收合編輯欄）"}
+        onClick={onToggleSidebar}
+      >
+        {sidebarCollapsed ? (
+          <svg
+            className="btn-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect width="18" height="18" x="3" y="3" rx="2.5" />
+            <path d="M9 3v18" />
+            <path d="m14 9 3 3-3 3" />
+          </svg>
+        ) : (
+          <svg
+            className="btn-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect width="18" height="18" x="3" y="3" rx="2.5" />
+            <path d="M9 3v18" />
+            <path d="m16 15-3-3 3-3" />
+          </svg>
+        )}
+      </button>
+
       <div className="stage-layout">
         <div className="stage-title">
-          {sidebarCollapsed && (
-            <div className="stage-topbar">
-              <button
-                type="button"
-                className="focus-banner-pill"
-                onClick={onExpandSidebar}
-              >
-                <span className="lg:hidden">展開轉盤與選項</span>
-                <span className="hidden lg:inline">專注模式 · 展開編輯欄</span>
-              </button>
-            </div>
-          )}
           <h1 id="turntable-heading" tabIndex={-1} className="text-2xl sm:text-[28px]">
             {wheel?.name || "建立你的第一個轉盤"}
           </h1>
@@ -403,7 +437,7 @@ export function TurntableStage({
             {enabled.length
               ? `${enabled.length} 個選項`
               : sidebarCollapsed
-              ? "點上方按鈕加入選項即可開始"
+              ? "點左側按鈕展開編輯欄即可加入選項"
               : "在左側加入並啟用選項即可開始"}
           </p>
         </div>

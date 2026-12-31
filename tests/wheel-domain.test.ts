@@ -11,6 +11,7 @@ import {
 import {
   addOptionsToActiveWheel,
   addWheelToData,
+  analyzeImportAgainstData,
   applyImportToData,
   computeSpinPlan,
   deleteActiveWheel,
@@ -144,6 +145,64 @@ test("解析與匯入 TXT 與 JSON 備份（新建與合併模式）", () => {
   assert.equal(getActiveWheel(appended.data)?.options.length, base.wheels[0].options.length + 2);
 
   assert.throws(() => parseImportContent("invalid.csv", "a,b", { separated: true, dedupe: true }));
+});
+
+test("匯入分析可比對現有轉盤同名衝突與上限，並支援覆蓋全部轉盤模式", () => {
+  const base = initialData();
+  const extraWheel = makeWheel("午餐清單", ["拉麵", "咖哩"]);
+  const backupSource = {
+    version: 1 as const,
+    wheels: [makeWheel("今天想做什麼？", ["爬山"]), extraWheel],
+    activeId: extraWheel.id,
+    settings: { duration: 8 },
+  };
+  const parsed = parseImportContent("all.json", serializeAllBackup(backupSource), {
+    separated: false,
+    dedupe: true,
+  });
+
+  const analysis = analyzeImportAgainstData(base, parsed);
+  assert.equal(analysis.currentWheelCount, 1);
+  assert.equal(analysis.incomingWheelCount, 2);
+  assert.equal(analysis.incomingTotalOptions, 3);
+  assert.deepEqual(analysis.duplicateWheelNames, ["今天想做什麼？"]);
+  assert.deepEqual(analysis.newWheelNames, ["午餐清單"]);
+  assert.equal(analysis.canAdd, true);
+  assert.equal(analysis.resultingWheelCountIfAdd, 3);
+  assert.equal(analysis.resultingWheelCountIfReplace, 2);
+
+  // Replace mode overwrites all existing wheels and regenerates IDs
+  const replaced = applyImportToData(base, parsed, "replace", { dedupe: true });
+  assert.equal(replaced.ok, true);
+  if (!replaced.ok) return;
+  assert.equal(replaced.data.wheels.length, 2);
+  assert.equal(replaced.data.wheels[0].name, "今天想做什麼？");
+  assert.equal(replaced.data.wheels[0].options.length, 1);
+  assert.equal(replaced.data.wheels[1].name, "午餐清單");
+  assert.equal(replaced.data.activeId, replaced.data.wheels[0].id);
+  assert.equal(replaced.data.settings.duration, 8);
+  assert.notEqual(replaced.data.wheels[0].id, backupSource.wheels[0].id);
+
+  // TXT replace preserves existing spin duration
+  const parsedTxt = parseImportContent("飲料.txt", "烏龍茶\n綠茶", {
+    separated: false,
+    dedupe: true,
+  });
+  const replacedTxt = applyImportToData(replaced.data, parsedTxt, "replace", { dedupe: true });
+  assert.equal(replacedTxt.ok, true);
+  if (!replacedTxt.ok) return;
+  assert.equal(replacedTxt.data.wheels.length, 1);
+  assert.equal(replacedTxt.data.wheels[0].name, "飲料");
+  assert.equal(replacedTxt.data.settings.duration, 8);
+
+  // Exceeding MAX_WHEELS disables add while keeping replace available
+  const nearFull = {
+    ...base,
+    wheels: Array.from({ length: MAX_WHEELS - 1 }, (_, i) => makeWheel(`盤 ${i}`)),
+  };
+  const overflowAnalysis = analyzeImportAgainstData(nearFull, parsed);
+  assert.equal(overflowAnalysis.canAdd, false);
+  assert.ok(overflowAnalysis.addError);
 });
 
 test("匯出單一轉盤 JSON 與選項 TXT 格式正確", () => {
